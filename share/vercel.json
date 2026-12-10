@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    { "source": "/p/:id", "destination": "/api/s?k=p&id=:id" },
+    { "source": "/h/:id", "destination": "/api/s?k=h&id=:id" },
+    { "source": "/u/:id", "destination": "/api/s?k=u&id=:id" },
+    { "source": "/", "destination": "/api/s?k=home" }
+  ]
+}

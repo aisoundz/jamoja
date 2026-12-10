@@ -1,0 +1,3 @@
+MediaPipe Pose (@mediapipe/pose 0.5.1675469404), Copyright Google LLC.
+Licensed under the Apache License, Version 2.0: https://www.apache.org/licenses/LICENSE-2.0
+Used by Jamoja Beat Targets for live body tracking.

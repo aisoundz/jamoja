@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jamoja: Where athletes get seen</title>
+<meta name="description" content="Film your pickup run. Jamoja's AI watches the net, finds the made buckets and cuts every one into a clip on your phone. Free beta.">
+<meta property="og:title" content="Jamoja: Where athletes get seen">
+<meta property="og:description" content="Film the run. Tap the rim. The AI finds the buckets and cuts the clips.">
+<meta property="og:image" content="https://jamoja.io/media/ad/p17.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0a0a0b;--p:#141416;--ln:#26262b;--ink:#f5f5f4;--mu:#a1a1aa;--o:#ff5a1f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Inter,system-ui,sans-serif}
+a{color:inherit}
+.w{max-width:1100px;margin:0 auto;padding:0 22px}
+h1,h2,.bb{font-family:'Bebas Neue',Impact,sans-serif;font-weight:400;letter-spacing:.5px;line-height:.95;margin:0}
+h1{font-size:clamp(56px,9vw,104px)}h2{font-size:clamp(40px,6vw,64px);margin-bottom:14px}
+.mu{color:var(--mu)}.o{color:var(--o)}
+nav{display:flex;align-items:center;justify-content:space-between;padding:18px 22px;max-width:1100px;margin:0 auto}
+.logo{font:400 34px/1 'Bebas Neue',Impact,sans-serif;display:flex;align-items:center;gap:2px;text-decoration:none}
+.logo i{width:24px;height:24px;border-radius:50%;background:var(--o);display:inline-grid;place-items:center;margin:0 2px}.logo i:after{content:"";border-left:8px solid #fff;border-top:5px solid transparent;border-bottom:5px solid transparent;margin-left:2px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 24px;border-radius:999px;background:var(--o);color:#fff;font-weight:800;text-decoration:none;border:0;cursor:pointer;font-size:17px}
+.btn.g{background:transparent;border:1.5px solid var(--ln);color:var(--ink)}
+.btn.s{min-height:42px;padding:0 18px;font-size:15px}
+.hero{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center;padding-top:30px;padding-bottom:70px}
+.hero p{font-size:20px;margin:18px 0 26px;max-width:520px}
+.cta{display:flex;gap:12px;flex-wrap:wrap}
+.phone{justify-self:center;width:min(330px,100%);aspect-ratio:9/16;border-radius:34px;overflow:hidden;border:3px solid #2b2b31;background:#000;box-shadow:0 30px 80px #ff5a1f22}
+.phone video{width:100%;height:100%;object-fit:cover;display:block}
+.tag{display:inline-block;font:800 12px/1 Inter;letter-spacing:1.2px;text-transform:uppercase;color:var(--o);margin-bottom:12px}
+section{padding:70px 0;border-top:1px solid var(--ln)}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:30px}
+.st img{width:100%;border-radius:20px;border:1px solid var(--ln);display:block;aspect-ratio:390/600;object-fit:cover;object-position:top}
+.st b{display:block;font:400 28px/1 'Bebas Neue',Impact,sans-serif;margin:14px 0 6px}
+.st span{color:var(--mu);font-size:15px}
+.n{color:var(--o)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center}
+.feat{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:26px}
+.card{background:var(--p);border:1px solid var(--ln);border-radius:18px;padding:22px}
+.card b{display:block;font-size:18px;margin-bottom:6px}.card span{color:var(--mu);font-size:15px}
+.lab{display:inline-block;font:800 11px/1 Inter;letter-spacing:1px;text-transform:uppercase;padding:5px 9px;border-radius:999px;margin-bottom:12px;background:#1f2a1f;color:#7ee08a}
+.lab.t{background:#2a2219;color:#ffb36b}
+.vid{width:100%;border-radius:20px;border:1px solid var(--ln);background:#000;display:block}
+.big{font:400 clamp(90px,14vw,150px)/.9 'Bebas Neue',Impact,sans-serif;color:var(--o)}
+ul.l{list-style:none;padding:0;margin:18px 0 0}ul.l li{padding:12px 0 12px 30px;border-bottom:1px solid var(--ln);position:relative}
+ul.l li:before{content:"";position:absolute;left:4px;top:21px;width:10px;height:10px;border-radius:50%;background:var(--o)}
+.next{background:linear-gradient(135deg,#1a0f0a,#0a0a0b);border:1px solid #3a2216;border-radius:24px;padding:36px}
+footer a{display:inline-block;padding:12px 0}footer{padding:40px 0 60px;border-top:1px solid var(--ln);color:var(--mu);font-size:14px}
+.end{text-align:center}.end p{max-width:560px;margin:14px auto 26px}
+@media(max-width:860px){.hero,.grid2{grid-template-columns:1fr}.grid2{gap:18px}.hero{padding-top:10px}.steps{grid-template-columns:1fr 1fr}.feat{grid-template-columns:1fr}.phone{width:min(300px,86vw)}}
+</style>
+</head>
+<body>
+<nav><a class="logo" href="./">JAM<i></i>JA</a><a class="btn s" href="app/">Open the beta</a></nav>
+<main>
+<div class="w hero">
+  <div>
+    <span class="tag">Free beta · runs in your phone's browser</span>
+    <h1>Where athletes<br>get <span class="o">seen.</span></h1>
+    <p>Film your pickup run. Tap the rim once. Jamoja's AI watches the net, finds the made buckets and cuts every one into a clip, right on your phone.</p>
+    <div class="cta"><a class="btn" href="app/">Try it free</a><a class="btn g" href="#pitch">Watch the 80-second pitch</a></div>
+  </div>
+  <div class="phone"><video src="media/ad/jamoja-17s.mp4" poster="media/ad/p17.jpg" autoplay muted loop playsinline></video></div>
+</div>
+
+<section><div class="w">
+  <span class="tag">How it works</span>
+  <h2>From full run to highlights.<br>No editing.</h2>
+  <p class="mu" style="max-width:640px">Real screens from the app, running on a real Courtyard pickup game.</p>
+  <div class="steps">
+    <div class="st"><img src="media/ad/s_rim.jpg" alt="Tap the rim screen" loading="lazy"><b><span class="n">1.</span> Upload the run</b><span>Upload a full game from your camera roll (or film it in Jamoja). Then tap the rim once so the AI knows where to look.</span></div>
+    <div class="st"><img src="media/ad/s_scan.jpg" alt="AI scanning the game" loading="lazy"><b><span class="n">2.</span> AI watches the net</b><span>It scans the whole game and marks every made bucket on its own.</span></div>
+    <div class="st"><img src="media/ad/s_review.jpg" alt="Review plays screen" loading="lazy"><b><span class="n">3.</span> Tap "That's me"</b><span>Swipe through the plays, fix the play type, claim yours.</span></div>
+    <div class="st"><img src="media/ad/s_game.jpg" alt="Game page with highlights" loading="lazy"><b><span class="n">4.</span> Share the link</b><span>Every play lands on the game page. Friends sign up to see themselves.</span></div>
+  </div>
+</div></section>
+
+<section><div class="w grid2">
+  <div>
+    <span class="tag">Hype edits</span>
+    <h2>One tap.<br>Highlight-reel energy.</h2>
+    <p class="mu">Turn any bucket into a hype edit: zoom, flash, slow-mo replay, your name and a Jamoja beat. Made in the app, in seconds. Don't like it? Undo puts the raw clip back.</p>
+  </div>
+  <video class="vid" src="media/ad/hype.mp4" poster="media/ad/phype.jpg" controls muted loop playsinline preload="none"></video>
+</div></section>
+
+<section><div class="w">
+  <div class="grid2">
+    <div>
+      <span class="tag">Train</span>
+      <h2>The camera keeps score.</h2>
+      <p class="mu">Prop your phone, tap the rim, shoot. Jamoja counts makes and misses, saves proof video and tracks your streak. Then take it head to head.</p>
+    </div>
+    <img src="media/ad/s_drills.jpg" alt="Drills screen" loading="lazy" style="width:min(330px,100%);justify-self:center;border-radius:24px;border:1px solid var(--ln)">
+  </div>
+  <div class="feat">
+    <div class="card"><span class="lab t">Lab tested</span><b>Camera-scored drills</b><span>5-Spot, free throws, Around the World and more. Every shot counted by the camera, with a video you can show.</span></div>
+    <div class="card"><span class="lab t">Lab tested</span><b>Handles counter</b><span>Pound, crossover, between the legs, behind the back. The front camera counts your reps.</span></div>
+    <div class="card"><span class="lab t">Lab tested</span><b>Head to head</b><span>Challenge a friend: they get 48 hours to beat your score. Or go live, split screen, phone to phone, like an IG Live.</span></div>
+    <div class="card"><span class="lab">Working</span><b>Auto shot chart</b><span>A pose model finds where each shot came from. Tap 4 paint corners for exact spots.</span></div>
+    <div class="card"><span class="lab">Working</span><b>Player profiles</b><span>Your highlights, games, shot chart and record in one place you can send to anyone.</span></div>
+    <div class="card"><span class="lab">Working</span><b>Proof, not just claims</b><span>Battle results need camera proof. Players can flag a result that looks off.</span></div>
+  </div>
+  <p class="mu" style="font-size:14px;margin-top:14px">"Lab tested" means tested with recorded and synthetic footage in a real browser. Not yet proven on real courts.</p>
+</div></section>
+
+<section id="pitch"><div class="w grid2">
+  <video class="vid" src="media/ad/jamoja-pitch.mp4" poster="media/ad/ppitch.jpg" controls playsinline preload="none" style="width:min(360px,100%);justify-self:center"></video>
+  <div>
+    <span class="tag">The pitch · 80 seconds</span>
+    <h2>Built solo.<br>With an AI agent as the engineer.</h2>
+    <div class="big">104</div>
+    <p class="bb" style="font-size:34px">commits in 12 days</p>
+    <p class="mu">One builder, no dev team. Every feature built with an AI agent, and every big feature tested in a real browser before it shipped.</p>
+  </div>
+</div></section>
+
+<section><div class="w grid2">
+  <div>
+    <span class="tag">Honest limits</span>
+    <h2>What it can't do yet.</h2>
+    <ul class="l">
+      <li>Finds made buckets. No assists or rebounds yet.</li>
+      <li>On a 17-play test reel it found 13 to 16 on its own across our test runs. You add the rest with one tap.</li>
+      <li>Beta, tested on two pickup games.</li>
+      <li>Camera drills and live head to head work in the lab, not yet on real courts.</li>
+    </ul>
+  </div>
+  <div class="next">
+    <span class="tag">Next</span>
+    <h2>Heavy video work moves to AWS.</h2>
+    <p class="mu">Today everything runs on the phone. Next, the heavy video work moves to AWS so every player gets a full stat line, not just the scorer.</p>
+  </div>
+</div></section>
+
+<section><div class="w grid2">
+  <div>
+    <span class="tag">Why Jamoja</span>
+    <h2>Built by an athlete,<br>for athletes.</h2>
+  </div>
+  <p class="mu">Anis Taylor started Jamoja in 2005, years before athlete video was everywhere (ESPN Page 2 covered it in 2007). He played Division I and pro ball, and has helped more than 30 athletes earn scholarships. Phones and AI finally make the original idea work: every run filmed, every player seen.</p>
+</div></section>
+
+<section class="end"><div class="w">
+  <h2>Every run, on the record.</h2>
+  <p class="mu">Free beta. Bring your run, film the game, and see what the AI finds.</p>
+  <a class="btn" href="app/">Open Jamoja</a>
+</div></section>
+</main>
+<footer><div class="w">Jamoja beta · Basketball first, more sports next · <a href="legal/">Privacy and Terms</a> · <a href="v1/">See the original V1 prototype</a></div></footer>
+</body>
+</html>
