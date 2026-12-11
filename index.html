@@ -53,14 +53,11 @@ footer a{display:inline-block;padding:12px 0}footer{padding:40px 0 60px;border-t
 .vals{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}.vals span{padding:8px 14px;border:1px solid var(--ln);border-radius:999px;font-size:14px;font-weight:600;background:var(--p)}
 .fine{font-size:14px!important;color:var(--mu);margin:14px 0 0!important}
 .faq{display:grid;gap:10px;margin-top:22px;max-width:760px}.faq details{background:var(--p);border:1px solid var(--ln);border-radius:16px;padding:4px 20px}.faq summary{cursor:pointer;font-weight:800;padding:14px 0;list-style:none;display:flex;justify-content:space-between;gap:12px}.faq summary::-webkit-details-marker{display:none}.faq summary:after{content:"+";color:var(--o);font-size:22px;line-height:1}.faq details[open] summary:after{content:"\2212"}.faq p{margin:0 0 16px}
-.stick{display:none}
-@media(max-width:860px){.stick{display:flex;opacity:0;pointer-events:none;transform:translateY(20px);transition:.25s;}.stick.on{opacity:1;pointer-events:auto;transform:none}.stick{position:fixed;left:16px;right:16px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:20;box-shadow:0 10px 30px #0008}body{padding-bottom:84px}}
 @media(max-width:860px){.steps.s3{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:14px;margin-right:-22px;padding-right:22px;max-width:none}.steps.s3 .st{flex:0 0 76%;scroll-snap-align:start}.hero,.grid2{grid-template-columns:1fr}.grid2{gap:18px}.hero{padding-top:10px}.steps{grid-template-columns:1fr 1fr}.feat{grid-template-columns:1fr}.phone{width:min(300px,86vw)}}
 </style>
 </head>
 <body>
 <nav><a class="logo" href="./">JAM<i></i>JA</a><a class="btn s" href="app/">Start free</a></nav>
-<a class="stick btn" href="app/">Start free</a>
 <main>
 <div class="w hero">
   <div>
@@ -144,6 +141,5 @@ footer a{display:inline-block;padding:12px 0}footer{padding:40px 0 60px;border-t
 </div></section>
 </main>
 <footer><div class="w">Jamoja beta · Basketball first, more sports next · <a href="legal/">Privacy and Terms</a></div></footer>
-<script>var sk=document.querySelector(".stick");addEventListener("scroll",function(){sk.classList.toggle("on",scrollY>520)},{passive:true});</script>
 </body>
 </html>
