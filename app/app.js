@@ -1,7 +1,7 @@
-import * as E from './engine.js?v=20261211a';
-import * as R from './rec.js?v=20261211a';
-import { channel, rooms, battles, drills, auth, profiles, games, players, highlights, fires, posts, postFires, follows, comments, profileViews, notes, pushSubs, dms, blocks, rsvps, live, nextUp, events, stories, ratings, storage, mode, ready } from './db.js?v=20261211a';
-import { PRO_LINK } from './config.js?v=20261211a';
+import * as E from './engine.js?v=20261211b';
+import * as R from './rec.js?v=20261211b';
+import { channel, rooms, battles, drills, auth, profiles, games, players, highlights, fires, posts, postFires, follows, comments, profileViews, notes, pushSubs, dms, blocks, rsvps, live, nextUp, events, stories, ratings, storage, mode, ready } from './db.js?v=20261211b';
+import { PRO_LINK } from './config.js?v=20261211b';
 const LEVELS = ['Recreation', 'High school', 'College', 'Pro'];
 const LV = { Recreation: 'REC', 'High school': 'HS', College: 'COLLEGE', Pro: 'PRO' };
 const lvBadge = p => p && p.level ? `<span class="lv">${LV[p.level]}</span>` : '';
@@ -26,7 +26,7 @@ async function toJpeg(file, max = 1440) {
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
   return new Promise(r => c.toBlob(b => b.arrayBuffer().then(a => r(new Uint8Array(a))), 'image/jpeg', 0.85));
 }
-const APP_V = '20261211a';
+const APP_V = '20261211b';
 // Moving from biz.higherthan7.com/jamoja to jamoja.io: the old address hands over this phone's Jamoja settings
 // (levels, program, rim spots, goals) in ?carry=. Logins don't move: people sign in once more.
 try { const cq = new URLSearchParams(location.search).get('carry'); if (cq) { const o = JSON.parse(decodeURIComponent(escape(atob(cq)))); for (const k in o) if (/^jm\./.test(k) && typeof o[k] === 'string' && localStorage.getItem(k) == null) localStorage.setItem(k, o[k]); history.replaceState(null, '', location.pathname + location.hash); } } catch (e) { /* nothing to carry */ }
@@ -321,15 +321,17 @@ async function home() {
   setTimeout(resumeStreams, 900);
   const parts = ME ? await R.savedParts() : [];
   const top = !ME
-    ? `${inAppCard()}<section class="hero"><h1>Where athletes get seen.</h1><p>Film your run. Tap the rim. Get every bucket. Jamoja's AI finds your highlights and cuts them on your phone, then your crew claims their plays.</p><p class="mu" style="font-size:14px;margin-top:-4px">Basketball first. Lifters, runners and every sport are welcome to post.</p>
-      <div class="row"><a class="btn" href="#/login?mode=up">Create free account</a><a class="btn g" href="#/login">Sign in</a></div></section>`
+    ? `${inAppCard()}<section class="lh"><p class="lh-pill"><i></i>Free to start. Runs in your browser.</p><h1 class="lh-h">Every run.<br><span>On the record.</span></h1><p class="lh-p">Film your run and Jamoja cuts every bucket into a highlight. Then train with a coach that calls every rep, counts your shots and levels you up.</p>
+      <div class="lh-cta"><a class="btn lh-b" href="#/login?mode=up">Start free</a><a class="btn g lh-b" href="#/login">Sign in</a></div>
+      <div class="lh-ph"><video src="../media/ad/jamoja-17s.mp4" poster="../media/ad/p17.jpg" autoplay muted loop playsinline aria-label="Jamoja finding plays in a full run"></video></div>
+      <div class="lh-pr"><div><b>Auto</b><span>highlights, no editing</span></div><div><b>Hands-free</b><span>coach calls every rep</span></div><div><b>Daily</b><span>leaderboards by court</span></div></div></section>`
     : `${parts.length ? `<div class="card" id="savedrec" style="border-color:var(--o)"><b>Your recording is saved</b><br><span class="mu">${mmss(parts.reduce((x, p) => x + (p.dur || 0), 0))} of video on this phone${parts.reduce((x, p) => x + (p.marks || []).length, 0) ? `, ${parts.reduce((x, p) => x + (p.marks || []).length, 0)} plays marked` : ''}. Turn it into highlights, or delete it.</span><div class="row" style="margin-top:10px"><a class="btn s" href="#/new?auto=1">Make highlights</a><button class="btn s g" id="delrec">Delete</button></div></div>` : ''}
       ${(() => { try { return localStorage.getItem('jm.made'); } catch (e) { return null; } })() ? '' : `<a class="card hlcta" href="#/new"><span class="hlcta-ic">${ic('target')}</span><span><b>Make highlights from a game</b><br><span class="mu">Upload your run. Tap the rim. Get every bucket.</span></span></a>`}
       <a class="card compose" href="#/post">${avatar(MYP, 40)}<span class="mu">What's up, ${esc((MYP.name || '').split(' ')[0])}? Post a play, a workout, a run…</span><span class="cmp-ic">${ic('camera')}</span></a>`;
-  V.innerHTML = `<div id="rsm"></div><div id="strail"></div><div id="potw"></div><div id="ssc"></div><div id="dotd"></div>${top}<div id="rail"></div>${ME ? `<div class="tabs" role="tablist"><button role="tab" data-tab="all" class="${FEED_TAB === 'all' ? 'on' : ''}">For You</button><button role="tab" data-tab="following" class="${FEED_TAB === 'following' ? 'on' : ''}">Following</button></div>` : ''}
+  V.innerHTML = `<div id="rsm"></div>${ME ? '' : top}<div id="strail"></div><div id="potw"></div><div id="ssc"></div><div id="dotd"></div>${ME ? top : ''}<div id="rail"></div>${ME ? `<div class="tabs" role="tablist"><button role="tab" data-tab="all" class="${FEED_TAB === 'all' ? 'on' : ''}">For You</button><button role="tab" data-tab="following" class="${FEED_TAB === 'following' ? 'on' : ''}">Following</button></div>` : ''}
     <div class="row sports" id="sp">${['All', ...SPORTS].map(x => `<button class="chip ${(x === 'All' ? '' : x) === FEED_SPORT ? 'on' : ''}" data-sp="${x === 'All' ? '' : esc(x)}">${esc(x)}</button>`).join('')}</div>
     <div id="feed"><p class="mu">Loading…</p></div>
-    ${ME && !LOCAL ? '<div id="mine"></div>' : ''}<p class="foot">Jamoja beta${LOCAL ? ' · saved on this phone' : mode === 'mock' ? ' · test mode' : ''}. 18 and older during testing. <a href="../legal/">Privacy and Terms</a></p>`;
+    ${ME && !LOCAL ? '<div id="mine"></div>' : ''}<p class="foot">Jamoja${LOCAL ? ' · saved on this phone' : mode === 'mock' ? ' · test mode' : ''}. 18 and older during testing. <a href="../legal/">Privacy and Terms</a></p>`;
   const dr = V.querySelector('#delrec'); if (dr) dr.onclick = async () => { if (!confirmIn(dr)) return; await R.clearParts(parts.map(p => p.id)); V.querySelector('#savedrec').remove(); toast('Recording deleted.'); };
   V.querySelector('#sp').onclick = e => { const b = e.target.closest('[data-sp]'); if (!b) return; FEED_SPORT = b.dataset.sp; home(); };
   storyRail(V.querySelector('#strail')); potw(V.querySelector('#potw')); if (ME) sessionCard(V.querySelector('#ssc')); dotdCard(V.querySelector('#dotd')).catch(() => {});
@@ -1196,7 +1198,7 @@ async function dotdCard(box) {
   const done = ME && rows.find(r => r.user_id === ME.id), streak = drillStreak(rs), best = drillBests(rs);
   box.innerHTML = `<div class="card dotd"><div class="dotd-h"><span class="eyebrow">⭐ DRILL OF THE DAY</span><span class="mu">${streak ? `🔥 ${streak}-day streak · ` : ''}${rows.length} today</span></div>
     <h3>${esc(d.name)}</h3><p class="mu dotd-how">${drillLen(d)} · ${esc(d.how)}</p>${boardHtml(d, rows, 3)}
-    <div class="dotd-b">${done ? `<button class="btn s" data-dsh>Send my score</button><button class="btn s g" data-dgo>Go again</button>` : `<button class="btn s" data-dgo>${ME ? 'Shoot it' : 'Join free and shoot it'}</button>`}<a class="btn s g" href="#/boards?d=${d.id}&w=day">Board</a></div>
+    <div class="dotd-b">${done ? `<button class="btn s" data-dsh>Send my score</button><button class="btn s g" data-dgo>Go again</button>` : `<button class="btn s" data-dgo>${ME ? 'Shoot it' : 'Join and shoot it'}</button>`}<a class="btn s g" href="#/boards?d=${d.id}&w=day">Board</a></div>
     <p class="mu dotd-t">Tomorrow: ${esc(tom.name)}${streak ? '. Keep your streak alive.' : ''}</p></div>`;
   box.querySelector('[data-dgo]').onclick = () => { if (!ME) return go('#/login?mode=up&next=' + encodeURIComponent('#/drills')); track('dotd_start', { d: d.id }); startDrill(d, { pb: best[d.id], onClose: () => route() }); };
   const sh = box.querySelector('[data-dsh]'); if (sh) sh.onclick = () => shareChallenge(d, done.makes, done.attempts);
@@ -2203,7 +2205,7 @@ async function runAutoSpots(hs, btn, done, g) {
   if (busy) return; busy = true; R.keepAwake(true); btn.disabled = true; const t0 = Date.now();
   const say = t => { btn.textContent = t; };
   try {
-    const S = await import('./spot.js?v=20261211a');
+    const S = await import('./spot.js?v=20261211b');
     const shots = hs.filter(h => SHOTS.has(h.play_type || 'Bucket') && h.play_type !== 'Miss');
     const todo = shots.filter(h => h.shot_x == null);
     say('Opening clips…');
@@ -2229,7 +2231,7 @@ async function runAutoSpots(hs, btn, done, g) {
 }
 // Exact shot spots: tap the 4 paint corners on a frame, once per game (same camera). Every shot with a known shooter is remapped.
 async function calibrateCourt(g, hs, done) {
-  const S = await import('./spot.js?v=20261211a');
+  const S = await import('./spot.js?v=20261211b');
   const clip = hs.find(h => h.path); if (!clip) return toast('No clip to calibrate on.');
   const el = document.createElement('div'); el.className = 'rv'; document.body.append(el); document.documentElement.style.overflow = 'hidden';
   const names = ['Baseline, left corner of the paint', 'Baseline, right corner of the paint', 'Free throw line, right end', 'Free throw line, left end'];
