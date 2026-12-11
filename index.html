@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Jamoja: Where athletes get seen</title>
-<meta name="description" content="Film your pickup run. Jamoja's AI watches the net, finds the made buckets and cuts every one into a clip on your phone. Free beta.">
+<meta name="description" content="Film your run and Jamoja cuts your highlights automatically. Train with a coach that calls every rep. Free, right in your phone's browser.">
 <meta property="og:title" content="Jamoja: Where athletes get seen">
-<meta property="og:description" content="Film the run. Tap the rim. The AI finds the buckets and cuts the clips.">
+<meta property="og:description" content="Auto highlights from your runs, plus a hands-free trainer in your phone. Free beta.">
 <meta property="og:image" content="https://jamoja.io/media/ad/p17.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
@@ -50,24 +50,32 @@ ul.l li:before{content:"";position:absolute;left:4px;top:21px;width:10px;height:
 .next{background:linear-gradient(135deg,#1a0f0a,#0a0a0b);border:1px solid #3a2216;border-radius:24px;padding:36px}
 footer a{display:inline-block;padding:12px 0}footer{padding:40px 0 60px;border-top:1px solid var(--ln);color:var(--mu);font-size:14px}
 .end{text-align:center}.end p{max-width:560px;margin:14px auto 26px}
-@media(max-width:860px){.steps.s3{grid-template-columns:1fr;max-width:320px;margin-left:auto;margin-right:auto}.hero,.grid2{grid-template-columns:1fr}.grid2{gap:18px}.hero{padding-top:10px}.steps{grid-template-columns:1fr 1fr}.feat{grid-template-columns:1fr}.phone{width:min(300px,86vw)}}
+.vals{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}.vals span{padding:8px 14px;border:1px solid var(--ln);border-radius:999px;font-size:14px;font-weight:600;background:var(--p)}
+.fine{font-size:14px!important;color:var(--mu);margin:14px 0 0!important}
+.faq{display:grid;gap:10px;margin-top:22px;max-width:760px}.faq details{background:var(--p);border:1px solid var(--ln);border-radius:16px;padding:4px 20px}.faq summary{cursor:pointer;font-weight:800;padding:14px 0;list-style:none;display:flex;justify-content:space-between;gap:12px}.faq summary::-webkit-details-marker{display:none}.faq summary:after{content:"+";color:var(--o);font-size:22px;line-height:1}.faq details[open] summary:after{content:"\2212"}.faq p{margin:0 0 16px}
+.stick{display:none}
+@media(max-width:860px){.stick{display:flex;opacity:0;pointer-events:none;transform:translateY(20px);transition:.25s;}.stick.on{opacity:1;pointer-events:auto;transform:none}.stick{position:fixed;left:16px;right:16px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:20;box-shadow:0 10px 30px #0008}body{padding-bottom:84px}}
+@media(max-width:860px){.steps.s3{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:14px;margin-right:-22px;padding-right:22px;max-width:none}.steps.s3 .st{flex:0 0 76%;scroll-snap-align:start}.hero,.grid2{grid-template-columns:1fr}.grid2{gap:18px}.hero{padding-top:10px}.steps{grid-template-columns:1fr 1fr}.feat{grid-template-columns:1fr}.phone{width:min(300px,86vw)}}
 </style>
 </head>
 <body>
-<nav><a class="logo" href="./">JAM<i></i>JA</a><a class="btn s" href="app/">Open the beta</a></nav>
+<nav><a class="logo" href="./">JAM<i></i>JA</a><a class="btn s" href="app/">Start free</a></nav>
+<a class="stick btn" href="app/">Start free</a>
 <main>
 <div class="w hero">
   <div>
     <span class="tag">Free beta · runs in your phone's browser</span>
     <h1>Where athletes<br>get <span class="o">seen.</span></h1>
-    <p>Film your pickup run. Tap the rim once. Jamoja's AI watches the net, finds the made buckets and cuts every one into a clip, right on your phone.</p>
-    <div class="cta"><a class="btn" href="app/">Try it free</a><a class="btn g" href="#train">See the training</a></div>
+    <p>Film your run and Jamoja cuts every bucket into a highlight for you. Then train with a coach that calls every rep, counts your shots and pushes you to the next level.</p>
+    <div class="cta"><a class="btn" href="app/">Start free</a><a class="btn g" href="#how">See how it works</a></div>
+    <div class="vals"><span>🎥 Auto highlights</span><span>🏀 Hands-free training</span><span>🏆 Daily leaderboards</span></div>
+    <p class="fine">Free. No download. Works in your phone's browser.</p>
   </div>
   <div class="phone"><video src="media/ad/jamoja-17s.mp4" poster="media/ad/p17.jpg" autoplay muted loop playsinline></video></div>
 </div>
 
-<section><div class="w">
-  <span class="tag">How it works</span>
+<section id="how"><div class="w">
+  <span class="tag">Highlights</span>
   <h2>From full run to highlights.<br>No editing.</h2>
   <p class="mu" style="max-width:640px">Real screens from the app, running on a real Courtyard pickup game.</p>
   <div class="steps">
@@ -76,15 +84,6 @@ footer a{display:inline-block;padding:12px 0}footer{padding:40px 0 60px;border-t
     <div class="st"><img src="media/ad/s_review.jpg" alt="Review plays screen" loading="lazy"><b><span class="n">3.</span> Tap "That's me"</b><span>Swipe through the plays, fix the play type, claim yours.</span></div>
     <div class="st"><img src="media/ad/s_game.jpg" alt="Game page with highlights" loading="lazy"><b><span class="n">4.</span> Share the link</b><span>Every play lands on the game page. Friends sign up to see themselves.</span></div>
   </div>
-</div></section>
-
-<section><div class="w grid2">
-  <div>
-    <span class="tag">Hype edits</span>
-    <h2>One tap.<br>Highlight-reel energy.</h2>
-    <p class="mu">Turn any bucket into a hype edit: zoom, flash, slow-mo replay, your name and a Jamoja beat. Made in the app, in seconds. Don't like it? Undo puts the raw clip back.</p>
-  </div>
-  <video class="vid" src="media/ad/hype.mp4" poster="media/ad/phype.jpg" controls muted loop playsinline preload="none"></video>
 </div></section>
 
 <section id="train"><div class="w">
@@ -109,20 +108,12 @@ footer a{display:inline-block;padding:12px 0}footer{padding:40px 0 60px;border-t
 
 <section><div class="w grid2">
   <div>
-    <span class="tag">Honest limits</span>
-    <h2>What it can't do yet.</h2>
-    <ul class="l">
-      <li>Finds made buckets. No assists or rebounds yet.</li>
-      <li>On a 17-play test reel it found 13 to 16 on its own across our test runs. You add the rest with one tap.</li>
-      <li>Beta, tested on two pickup games.</li>
-      <li>Camera drills, sessions and live head to head are being tested on real courts now.</li>
-    </ul>
+    <span class="tag">Get seen</span>
+    <h2>One tap.<br>Highlight-reel energy.</h2>
+    <p class="mu">Turn any bucket into a hype edit: zoom, flash, slow-mo replay, your name and a Jamoja beat. Made in the app, in seconds. Don't like it? Undo puts the raw clip back.</p>
+    <p class="mu">Every play lands on your profile with your games and shot chart: one link you can send to a coach, a scout or the group chat.</p>
   </div>
-  <div class="next">
-    <span class="tag">Next</span>
-    <h2>Heavy video work moves to AWS.</h2>
-    <p class="mu">Today everything runs on the phone. Next, the heavy video work moves to AWS so every player gets a full stat line, not just the scorer.</p>
-  </div>
+  <video class="vid" src="media/ad/hype.mp4" poster="media/ad/phype.jpg" controls muted loop playsinline preload="none"></video>
 </div></section>
 
 <section><div class="w grid2">
@@ -133,12 +124,26 @@ footer a{display:inline-block;padding:12px 0}footer{padding:40px 0 60px;border-t
   <p class="mu">Anis Taylor started Jamoja in 2005, years before athlete video was everywhere (ESPN Page 2 covered it in 2007). He played Division I and pro ball, and has helped more than 30 athletes earn scholarships. Phones and AI finally make the original idea work: every run filmed, every player seen.</p>
 </div></section>
 
+<section id="faq"><div class="w">
+  <span class="tag">Questions</span>
+  <h2>Good to know.</h2>
+  <div class="faq">
+    <details><summary>Is it free?</summary><p class="mu">Yes. Jamoja is free while it's in beta.</p></details>
+    <details><summary>Do I have to download an app?</summary><p class="mu">No. Open jamoja.io/app in Safari or Chrome on your phone. Tap Share, then Add to Home Screen, and it works like an app.</p></details>
+    <details><summary>What do I need for training?</summary><p class="mu">A ball, a hoop and somewhere to prop your phone. For shooting, put the phone 4 to 6 steps back so it sees the rim and net. For handles, you just need to hear it.</p></details>
+    <details><summary>How accurate is it?</summary><p class="mu">It's a beta. Highlights find most made buckets on their own and you add any it missed with one tap. Shot counting in training is being tuned on real courts right now, and every count keeps the video so you can check it.</p></details>
+    <details><summary>Who can see my videos?</summary><p class="mu">You choose what you post. Your posts and highlights show on Jamoja and anywhere you share the link. Training videos are saved with your scores as proof.</p></details>
+    <details><summary>Which sports?</summary><p class="mu">Basketball first. Lifters, runners and every other sport are welcome to post, with more sport tools coming.</p></details>
+  </div>
+</div></section>
+
 <section class="end"><div class="w">
   <h2>Every run, on the record.</h2>
-  <p class="mu">Free beta. Bring your run, film the game, and see what the AI finds.</p>
-  <a class="btn" href="app/">Open Jamoja</a>
+  <p class="mu">Film your next run, or start today's session in 30 seconds. Free.</p>
+  <a class="btn" href="app/">Start free</a>
 </div></section>
 </main>
-<footer><div class="w">Jamoja beta · Basketball first, more sports next · <a href="legal/">Privacy and Terms</a> · <a href="v1/">See the original V1 prototype</a></div></footer>
+<footer><div class="w">Jamoja beta · Basketball first, more sports next · <a href="legal/">Privacy and Terms</a></div></footer>
+<script>var sk=document.querySelector(".stick");addEventListener("scroll",function(){sk.classList.toggle("on",scrollY>520)},{passive:true});</script>
 </body>
 </html>
