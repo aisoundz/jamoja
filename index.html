@@ -23,7 +23,7 @@ img,video{display:block;max-width:100%}
 .eb{margin:0 0 14px;font-size:13px;font-weight:700;letter-spacing:.14em;color:var(--o);text-transform:uppercase}
 .mu{color:var(--mu)}
 h2.d{font-size:clamp(44px,6.4vw,76px)}
-.btn{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 28px;border-radius:999px;background:var(--o);color:#0a0a0b;font-weight:700;font-size:16px;border:1px solid var(--o);transition:transform .15s}
+.btn{white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 28px;border-radius:999px;background:var(--o);color:#0a0a0b;font-weight:700;font-size:16px;border:1px solid var(--o);transition:transform .15s}
 .btn:hover{transform:translateY(-2px)}
 .btn.g{background:transparent;color:var(--ink);border-color:var(--ln2)}
 .btn.s{min-height:44px;padding:0 20px;font-size:14px}
@@ -146,7 +146,7 @@ footer a:hover{color:var(--o)}
  section{padding:80px 0}
  .card{padding:28px}.endc{padding:48px 28px}
 }
-@media(max-width:480px){.navb .g{display:none}.proof b{font-size:18px}.stage{height:500px}.stage .front{width:220px}.stage .back{width:160px}}
+@media(max-width:480px){.navb{gap:6px}.navb .btn.s{padding:0 14px}.logo{font-size:22px}.proof b{font-size:18px}.stage{height:500px}.stage .front{width:220px}.stage .back{width:160px}}
 @media(prefers-reduced-motion:reduce){.tick div{animation:none}html{scroll-behavior:auto}}
 </style>
 </head>
@@ -154,7 +154,7 @@ footer a:hover{color:var(--o)}
 <header><nav class="w">
  <a class="logo" href="./">JAM<svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" fill="#ff5a1f"/><path d="M9 7l6 4-6 4z" fill="#0a0a0b"/></svg>JA</a>
  <div class="links"><a href="#highlights">Highlights</a><a href="#train">Training</a><a href="#seen">Get seen</a><a href="#faq">FAQ</a></div>
- <div class="navb"><a class="btn s g" href="app/">Sign in</a><a class="btn s" href="app/">Start free</a></div>
+ <div class="navb"><a class="btn s g" href="app/#/login">Sign in</a><a class="btn s" href="app/">Start free</a></div>
 </nav></header>
 
 <section class="hero" style="padding:0">
