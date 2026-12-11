@@ -1,7 +1,7 @@
-import * as E from './engine.js?v=20261211c';
-import * as R from './rec.js?v=20261211c';
-import { channel, rooms, battles, drills, auth, profiles, games, players, highlights, fires, posts, postFires, follows, comments, profileViews, notes, pushSubs, dms, blocks, rsvps, live, nextUp, events, stories, ratings, storage, mode, ready } from './db.js?v=20261211c';
-import { PRO_LINK } from './config.js?v=20261211c';
+import * as E from './engine.js?v=20261211d';
+import * as R from './rec.js?v=20261211d';
+import { channel, rooms, battles, drills, auth, profiles, games, players, highlights, fires, posts, postFires, follows, comments, profileViews, notes, pushSubs, dms, blocks, rsvps, live, nextUp, events, stories, ratings, storage, mode, ready } from './db.js?v=20261211d';
+import { PRO_LINK } from './config.js?v=20261211d';
 const LEVELS = ['Recreation', 'High school', 'College', 'Pro'];
 const LV = { Recreation: 'REC', 'High school': 'HS', College: 'COLLEGE', Pro: 'PRO' };
 const lvBadge = p => p && p.level ? `<span class="lv">${LV[p.level]}</span>` : '';
@@ -26,7 +26,7 @@ async function toJpeg(file, max = 1440) {
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
   return new Promise(r => c.toBlob(b => b.arrayBuffer().then(a => r(new Uint8Array(a))), 'image/jpeg', 0.85));
 }
-const APP_V = '20261211c';
+const APP_V = '20261211d';
 // Moving from biz.higherthan7.com/jamoja to jamoja.io: the old address hands over this phone's Jamoja settings
 // (levels, program, rim spots, goals) in ?carry=. Logins don't move: people sign in once more.
 try { const cq = new URLSearchParams(location.search).get('carry'); if (cq) { const o = JSON.parse(decodeURIComponent(escape(atob(cq)))); for (const k in o) if (/^jm\./.test(k) && typeof o[k] === 'string' && localStorage.getItem(k) == null) localStorage.setItem(k, o[k]); history.replaceState(null, '', location.pathname + location.hash); } } catch (e) { /* nothing to carry */ }
@@ -323,7 +323,7 @@ async function home() {
   const top = !ME
     ? `${inAppCard()}<section class="lh"><p class="lh-pill"><i></i>Free to start. Runs in your browser.</p><h1 class="lh-h">Every run.<br><span>On the record.</span></h1><p class="lh-p">Film your run and Jamoja cuts every bucket into a highlight. Then train with a coach that calls every rep, counts your shots and levels you up.</p>
       <div class="lh-cta"><a class="btn lh-b" href="#/login?mode=up">Start free</a><a class="btn g lh-b" href="#/login">Sign in</a></div>
-      <div class="lh-ph"><video src="../media/ad/jamoja-17s.mp4" poster="../media/ad/p17.jpg" autoplay muted loop playsinline aria-label="Jamoja finding plays in a full run"></video></div>
+      <div class="lh-ph"><video id="lhv" src="../media/ad/jamoja-17s.mp4" poster="../media/ad/p17.jpg" muted loop playsinline preload="none" aria-label="Jamoja finding plays in a full run"></video></div>
       <div class="lh-pr"><div><b>Auto</b><span>highlights, no editing</span></div><div><b>Hands-free</b><span>coach calls every rep</span></div><div><b>Daily</b><span>leaderboards by court</span></div></div></section>`
     : `${parts.length ? `<div class="card" id="savedrec" style="border-color:var(--o)"><b>Your recording is saved</b><br><span class="mu">${mmss(parts.reduce((x, p) => x + (p.dur || 0), 0))} of video on this phone${parts.reduce((x, p) => x + (p.marks || []).length, 0) ? `, ${parts.reduce((x, p) => x + (p.marks || []).length, 0)} plays marked` : ''}. Turn it into highlights, or delete it.</span><div class="row" style="margin-top:10px"><a class="btn s" href="#/new?auto=1">Make highlights</a><button class="btn s g" id="delrec">Delete</button></div></div>` : ''}
       ${(() => { try { return localStorage.getItem('jm.made'); } catch (e) { return null; } })() ? '' : `<a class="card hlcta" href="#/new"><span class="hlcta-ic">${ic('target')}</span><span><b>Make highlights from a game</b><br><span class="mu">Upload your run. Tap the rim. Get every bucket.</span></span></a>`}
@@ -334,7 +334,7 @@ async function home() {
     ${ME && !LOCAL ? '<div id="mine"></div>' : ''}<p class="foot">Jamoja${LOCAL ? ' · saved on this phone' : mode === 'mock' ? ' · test mode' : ''}. 18 and older during testing. <a href="../legal/">Privacy and Terms</a></p>`;
   const dr = V.querySelector('#delrec'); if (dr) dr.onclick = async () => { if (!confirmIn(dr)) return; await R.clearParts(parts.map(p => p.id)); V.querySelector('#savedrec').remove(); toast('Recording deleted.'); };
   V.querySelector('#sp').onclick = e => { const b = e.target.closest('[data-sp]'); if (!b) return; FEED_SPORT = b.dataset.sp; home(); };
-  storyRail(V.querySelector('#strail')); potw(V.querySelector('#potw')); if (ME) sessionCard(V.querySelector('#ssc')); dotdCard(V.querySelector('#dotd')).catch(() => {});
+  { const hv = V.querySelector('#lhv'); if (hv) playWhenSeen(hv, true); } storyRail(V.querySelector('#strail')); potw(V.querySelector('#potw')); if (ME) sessionCard(V.querySelector('#ssc')); dotdCard(V.querySelector('#dotd')).catch(() => {});
   const railEl = V.querySelector('#rail');
   const fillRail = () => runsRail().then(h => { if (railEl.isConnected && railEl._h !== h) { railEl._h = h; railEl.innerHTML = h; } }).catch(() => {});
   fillRail(); clearInterval(window.RAIL_T); window.RAIL_T = setInterval(() => { if (railEl.isConnected) fillRail(); else clearInterval(window.RAIL_T); }, 20000);
@@ -381,8 +381,13 @@ async function drawFeed() {
 // Cards keep only their poster; the card in view gets its source, and a card that scrolls away gives it back.
 function vOn(v) { if (!v.getAttribute('src') && v.dataset.src) { v.src = v.dataset.src; } v.play().catch(() => {}); }
 function vOff(v) { v.pause(); if (v.dataset.src && v.getAttribute('src')) { v.removeAttribute('src'); v.load(); } }
-const IO = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(en => { const v = en.target; if (en.isIntersecting) vOn(v); else vOff(v); }), { threshold: 0.6 }) : null;
-function playWhenSeen(v) { if (v.getAttribute('src') && !v.dataset.src) { v.dataset.src = v.getAttribute('src'); v.removeAttribute('src'); v.preload = 'none'; v.load(); } if (IO) IO.observe(v); else vOn(v); v.onclick = () => { const art = v.closest('article'); const capEl = art && art.querySelector('.meta, .pb'); const src = v.dataset.src || v.currentSrc || v.src; openViewer({ video: src, poster: v.poster, hid: v.dataset.hid, start: v.getAttribute('src') ? v.currentTime : 0, cap: capEl ? capEl.innerHTML : '', ck: v.dataset.hid ? 'highlight' : art && art.dataset.pid ? 'post' : '', cid: v.dataset.hid || (art && art.dataset.pid) }); v.pause(); }; }
+// While the feed is moving nothing loads or unloads (that churn is what made iPhone scrolling stall).
+// Once scrolling settles, only the most visible video plays; every other one goes back to its poster.
+const VIS = new Map(); let VT = 0;
+function vPick() { clearTimeout(VT); VT = setTimeout(() => { let best = null, br = 0.6; for (const [v, r] of VIS) { if (!v.isConnected) { VIS.delete(v); continue; } if (r >= br) { best = v; br = r; } } for (const v of VIS.keys()) if (v !== best) vOff(v); if (best) vOn(best); }, 220); }
+const IO = 'IntersectionObserver' in window ? new IntersectionObserver(es => { es.forEach(en => VIS.set(en.target, en.isIntersecting ? en.intersectionRatio : 0)); vPick(); }, { threshold: [0, 0.3, 0.6, 0.8, 1] }) : null;
+window.addEventListener('scroll', () => { if (VIS.size) vPick(); }, { passive: true });
+function playWhenSeen(v, noTap) { if (v.getAttribute('src') && !v.dataset.src) { v.dataset.src = v.getAttribute('src'); v.removeAttribute('src'); v.preload = 'none'; v.load(); } if (IO) IO.observe(v); else vOn(v); if (noTap) return; v.onclick = () => { const art = v.closest('article'); const capEl = art && art.querySelector('.meta, .pb'); const src = v.dataset.src || v.currentSrc || v.src; openViewer({ video: src, poster: v.poster, hid: v.dataset.hid, start: v.getAttribute('src') ? v.currentTime : 0, cap: capEl ? capEl.innerHTML : '', ck: v.dataset.hid ? 'highlight' : art && art.dataset.pid ? 'post' : '', cid: v.dataset.hid || (art && art.dataset.pid) }); v.pause(); }; }
 function bindFollow(root, fol) {
   if (root._fh) root.removeEventListener('click', root._fh);
   root.addEventListener('click', root._fh = async e => {
@@ -2205,7 +2210,7 @@ async function runAutoSpots(hs, btn, done, g) {
   if (busy) return; busy = true; R.keepAwake(true); btn.disabled = true; const t0 = Date.now();
   const say = t => { btn.textContent = t; };
   try {
-    const S = await import('./spot.js?v=20261211c');
+    const S = await import('./spot.js?v=20261211d');
     const shots = hs.filter(h => SHOTS.has(h.play_type || 'Bucket') && h.play_type !== 'Miss');
     const todo = shots.filter(h => h.shot_x == null);
     say('Opening clips…');
@@ -2231,7 +2236,7 @@ async function runAutoSpots(hs, btn, done, g) {
 }
 // Exact shot spots: tap the 4 paint corners on a frame, once per game (same camera). Every shot with a known shooter is remapped.
 async function calibrateCourt(g, hs, done) {
-  const S = await import('./spot.js?v=20261211c');
+  const S = await import('./spot.js?v=20261211d');
   const clip = hs.find(h => h.path); if (!clip) return toast('No clip to calibrate on.');
   const el = document.createElement('div'); el.className = 'rv'; document.body.append(el); document.documentElement.style.overflow = 'hidden';
   const names = ['Baseline, left corner of the paint', 'Baseline, right corner of the paint', 'Free throw line, right end', 'Free throw line, left end'];
