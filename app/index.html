@@ -75,6 +75,9 @@ input.t::placeholder{color:#71717a}
 .bar{height:8px;border-radius:9px;background:var(--p2);overflow:hidden;margin:8px 0}.bar b{display:block;height:100%;width:0;background:var(--o);transition:width .3s}
 .lnk{display:flex;gap:8px;margin-top:8px}.lnk input{flex:1;height:46px;border-radius:12px;background:var(--p2);border:1px solid var(--ln);padding:0 12px;font-size:14px}
 .hero{padding:10px 0 4px}
+/* Scrolling on iPhone: no live blur over the feed, and posts far off screen are not drawn until you get near them. */
+.top,nav.bn{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}.top{background:#0a0a0bfa!important}nav.bn{background:#17171afa!important}
+#feed .post{content-visibility:auto;contain-intrinsic-size:auto 560px}
 .lh{padding:18px 0 8px}
 .lh-pill{display:inline-flex;gap:8px;align-items:center;padding:7px 12px;border:1px solid var(--ln);border-radius:999px;font-size:12px;color:#c9c8c4;margin:0 0 16px}.lh-pill i{width:7px;height:7px;border-radius:50%;background:var(--o)}
 .lh-h{font:900 clamp(52px,15vw,84px)/.88 Archivo,var(--hd);font-stretch:72%;text-transform:uppercase;letter-spacing:-.01em;margin:0}.lh-h span{color:var(--o)}
@@ -511,14 +514,14 @@ h2{margin:var(--s5) 0 var(--s3)}
 <header class="top"><a class="logo" href="#/" aria-label="Jamoja home">JAM<i></i>JA</a><div class="tr" id="tr"></div></header>
 <nav class="bn" id="nav" hidden aria-label="Main"></nav>
 <main id="view" aria-live="polite"><p class="mu">Loading…</p></main>
-<script>window.JM_V='20261211d';
+<script>window.JM_V='20261211e';
 // Safety net: if the app has not started in 10 s (a stale or failed file), offer a clean reload instead of "Loading…" forever.
 window.addEventListener('error', e => { window.JM_ERR = (e && e.message) || 'error'; }, true);
 setTimeout(() => { if (window.JM_BOOTED) return; const v = document.getElementById('view'); if (!v) return;
   v.innerHTML = '<div style="text-align:center;padding:40px 16px"><p style="font-size:17px;margin:0 0 6px">Jamoja is taking too long to start.</p><p class="mu" style="margin:0 0 16px;font-size:14px">' + (window.JM_ERR ? 'Something did not load right.' : 'Your connection may be slow.') + '</p><button class="btn" id="jmreload" style="min-width:200px">Tap to reload</button></div>';
   document.getElementById('jmreload').onclick = () => { const u = new URL(location.href); u.searchParams.set('r', Date.now()); location.replace(u.href); };
 }, 10000);</script>
-<script src="vendor/supabase.js?v=20261211d"></script>
-<script type="module" src="app.js?v=20261211d"></script>
+<script src="vendor/supabase.js?v=20261211e"></script>
+<script type="module" src="app.js?v=20261211e"></script>
 </body>
 </html>
