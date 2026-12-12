@@ -64,7 +64,7 @@ function pickMoments(db, dur) {
 }
 
 // Open a file: mount it, read its info, and score the crowd noise.
-export async function analyze(file) {
+export async function analyze(file, opt = {}) {
   const f = await ensure();
   const dir = '/src' + (++seq);
   await f.createDir(dir);
@@ -75,7 +75,9 @@ export async function analyze(file) {
   const h = ({ message }) => { log += message + '\n'; };
   f.on('log', h);
   let pcm = null;
-  try {
+  // Long games: only read the header (seconds), not the whole file's audio (minutes on an iPhone).
+  if (opt.probeOnly) { try { await f.exec(['-hide_banner', '-i', inp]); } catch (e) {} }
+  else try {
     await f.exec(['-i', inp, '-vn', '-ac', '1', '-ar', '8000', '-f', 's16le', '/a.pcm']);
     pcm = await f.readFile('/a.pcm');
     await f.deleteFile('/a.pcm');

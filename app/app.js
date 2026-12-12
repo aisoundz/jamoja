@@ -1,7 +1,7 @@
-import * as E from './engine.js?v=20261211e';
-import * as R from './rec.js?v=20261211e';
-import { channel, rooms, battles, drills, auth, profiles, games, players, highlights, fires, posts, postFires, follows, comments, profileViews, notes, pushSubs, dms, blocks, rsvps, live, nextUp, events, stories, ratings, storage, mode, ready } from './db.js?v=20261211e';
-import { PRO_LINK } from './config.js?v=20261211e';
+import * as E from './engine.js?v=20261212a';
+import * as R from './rec.js?v=20261212a';
+import { channel, rooms, battles, drills, auth, profiles, games, players, highlights, fires, posts, postFires, follows, comments, profileViews, notes, pushSubs, dms, blocks, rsvps, live, nextUp, events, stories, ratings, storage, mode, ready } from './db.js?v=20261212a';
+import { PRO_LINK } from './config.js?v=20261212a';
 const LEVELS = ['Recreation', 'High school', 'College', 'Pro'];
 const LV = { Recreation: 'REC', 'High school': 'HS', College: 'COLLEGE', Pro: 'PRO' };
 const lvBadge = p => p && p.level ? `<span class="lv">${LV[p.level]}</span>` : '';
@@ -26,7 +26,7 @@ async function toJpeg(file, max = 1440) {
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
   return new Promise(r => c.toBlob(b => b.arrayBuffer().then(a => r(new Uint8Array(a))), 'image/jpeg', 0.85));
 }
-const APP_V = '20261211e';
+const APP_V = '20261212a';
 // Moving from biz.higherthan7.com/jamoja to jamoja.io: the old address hands over this phone's Jamoja settings
 // (levels, program, rim spots, goals) in ?carry=. Logins don't move: people sign in once more.
 try { const cq = new URLSearchParams(location.search).get('carry'); if (cq) { const o = JSON.parse(decodeURIComponent(escape(atob(cq)))); for (const k in o) if (/^jm\./.test(k) && typeof o[k] === 'string' && localStorage.getItem(k) == null) localStorage.setItem(k, o[k]); history.replaceState(null, '', location.pathname + location.hash); } } catch (e) { /* nothing to carry */ }
@@ -2210,7 +2210,7 @@ async function runAutoSpots(hs, btn, done, g) {
   if (busy) return; busy = true; R.keepAwake(true); btn.disabled = true; const t0 = Date.now();
   const say = t => { btn.textContent = t; };
   try {
-    const S = await import('./spot.js?v=20261211e');
+    const S = await import('./spot.js?v=20261212a');
     const shots = hs.filter(h => SHOTS.has(h.play_type || 'Bucket') && h.play_type !== 'Miss');
     const todo = shots.filter(h => h.shot_x == null);
     say('Opening clips…');
@@ -2236,7 +2236,7 @@ async function runAutoSpots(hs, btn, done, g) {
 }
 // Exact shot spots: tap the 4 paint corners on a frame, once per game (same camera). Every shot with a known shooter is remapped.
 async function calibrateCourt(g, hs, done) {
-  const S = await import('./spot.js?v=20261211e');
+  const S = await import('./spot.js?v=20261212a');
   const clip = hs.find(h => h.path); if (!clip) return toast('No clip to calibrate on.');
   const el = document.createElement('div'); el.className = 'rv'; document.body.append(el); document.documentElement.style.overflow = 'hidden';
   const names = ['Baseline, left corner of the paint', 'Baseline, right corner of the paint', 'Free throw line, right end', 'Free throw line, left end'];
@@ -3323,13 +3323,17 @@ async function newGame() {
     const up = document.getElementById('upcard'); if (up) up.hidden = !!srcs.length; const more = document.getElementById('addmore'); if (more) more.hidden = !srcs.length;
     const mkb = document.getElementById('mk'); const nOn = srcs.reduce((a, s) => a + s.moments.filter(m => m.on).length, 0); if (mkb && !mkb.disabled) mkb.textContent = nOn ? `Make ${nOn} highlight${nOn > 1 ? 's' : ''}` : 'Make highlights'; if (g) g.hidden = !(srcs.length && srcs.every(ready) && srcs.some(s => s.moments.some(m => m.on))); };
 
+  function vidDur(file) { return new Promise(res => { const v = document.createElement('video'); const u = URL.createObjectURL(file); let done = 0; const fin = d => { if (done++) return; URL.revokeObjectURL(u); v.removeAttribute('src'); res(isFinite(d) ? d : 0); }; v.preload = 'metadata'; v.muted = true; v.onloadedmetadata = () => fin(v.duration); v.onerror = () => fin(0); setTimeout(() => fin(0), 8000); v.src = u; }); }
   async function addSource(file, extra) {
     const card = document.createElement('div'); card.className = 'card';
     card.innerHTML = `<b>${esc(file.name)}</b><p class="mu">Reading the video…</p>`;
     document.getElementById('srcs').append(card);
     try {
       eng.textContent = srcs.length ? '' : 'Loading the highlight engine. The first time takes a moment (about 30 MB).';
-      const s = await E.analyze(file); if (!card.isConnected) return; eng.textContent = '';
+      const quick = await vidDur(file); const big = file.size > 150e6 || quick > 90;
+      if (big) card.querySelector('.mu').textContent = 'Reading the video… long games take a few seconds.';
+      const s = await E.analyze(file, { probeOnly: big }); if (!card.isConnected) return; eng.textContent = '';
+      if (!s.dur && quick) s.dur = quick;
       s.url = URL.createObjectURL(file);
       if (!s.dur && extra && extra.dur) s.dur = extra.dur;
       const auto = s.moments.map(m => ({ ...m, on: !(s.dur > 60), src: 'crowd' })); // long games: rough crowd picks start unchecked; the rim scan is the real path
