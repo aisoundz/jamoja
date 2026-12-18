@@ -499,6 +499,7 @@ h2{margin:var(--s5) 0 var(--s3)}
 .dotd{border-color:var(--o)}.dotd-h{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px}.dotd h3{font:400 34px/1 var(--hd);margin:8px 0 4px}.dotd-how{font-size:13px;margin:0}.dotd-b{display:flex;gap:8px;margin-top:12px}.dotd-b>*{flex:1}.dotd-t{font-size:12px;margin:8px 0 0}
 .chal{text-align:center}.chal-who{display:flex;align-items:center;gap:12px;justify-content:center;margin:12px 0;color:var(--ink);text-decoration:none;text-align:left}.chal-who span{display:flex;flex-direction:column}.chal-s{display:flex;flex-direction:column;align-items:center;margin:8px 0}.chal-s span:first-child{font:400 26px/1 var(--hd);color:var(--o)}.chal-s b{font:400 96px/1 var(--hd)}
 .vo-c{display:inline-flex;align-items:center;gap:4px;margin:10px 0 0;padding:8px 12px;min-height:40px;border-radius:999px;border:1px solid var(--ln);background:var(--p2);color:var(--ink);font-weight:700;font-size:14px}.vo-c .mu{font-weight:500;font-size:12px}
+.nxt{display:flex;align-items:center;gap:10px;margin:14px auto 0;max-width:340px;padding:6px 6px 6px 14px;border:1px solid var(--o);border-radius:999px;background:rgba(255,90,31,.08)}.nxt span{font-weight:700;white-space:nowrap;font-size:15px}.nxt input{flex:1;min-width:0;min-height:40px;border:0;border-radius:999px;background:var(--bg);color:inherit;padding:0 14px;font-size:16px}
 .rs-sh{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px}.rs-rm{font-size:13px;margin:8px 0 0;text-align:center}
 .prog,.bdl{display:flex;flex-direction:column;gap:6px;text-decoration:none;color:var(--ink)}.bdl{flex-direction:row;align-items:center;gap:8px}.bdl .mu{margin-left:auto;font-size:13px}.prog-bar{display:block;height:6px;border-radius:9px;background:var(--p2);overflow:hidden}.prog-bar i{display:block;height:100%;background:var(--o)}.prog .mu{font-size:13px}
 .prog-wk{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0}.prog-wk div{display:flex;flex-direction:column;align-items:center;padding:8px;border-radius:12px;background:var(--p2);font-size:12px;color:var(--mu)}.prog-wk div.on{outline:1.5px solid var(--o);color:var(--ink)}.prog-wk div.dn{color:var(--ok)}
@@ -527,14 +528,14 @@ h2{margin:var(--s5) 0 var(--s3)}
 <header class="top"><a class="logo" href="#/" aria-label="Jamoja home">JAM<i></i>JA</a><div class="tr" id="tr"></div></header>
 <nav class="bn" id="nav" hidden aria-label="Main"></nav>
 <main id="view" aria-live="polite"><p class="mu">Loading…</p></main>
-<script>window.JM_V='20261219g';
+<script>window.JM_V='20261219h';
 // Safety net: if the app has not started in 10 s (a stale or failed file), offer a clean reload instead of "Loading…" forever.
 window.addEventListener('error', e => { window.JM_ERR = (e && e.message) || 'error'; }, true);
 setTimeout(() => { if (window.JM_BOOTED) return; const v = document.getElementById('view'); if (!v) return;
   v.innerHTML = '<div style="text-align:center;padding:40px 16px"><p style="font-size:17px;margin:0 0 6px">Jamoja is taking too long to start.</p><p class="mu" style="margin:0 0 16px;font-size:14px">' + (window.JM_ERR ? 'Something did not load right.' : 'Your connection may be slow.') + '</p><button class="btn" id="jmreload" style="min-width:200px">Tap to reload</button></div>';
   document.getElementById('jmreload').onclick = () => { const u = new URL(location.href); u.searchParams.set('r', Date.now()); location.replace(u.href); };
 }, 10000);</script>
-<script src="vendor/supabase.js?v=20261219g"></script>
-<script type="module" src="app.js?v=20261219g"></script>
+<script src="vendor/supabase.js?v=20261219h"></script>
+<script type="module" src="app.js?v=20261219h"></script>
 </body>
 </html>
