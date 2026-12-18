@@ -1,7 +1,7 @@
-import * as E from './engine.js?v=20261219a';
-import * as R from './rec.js?v=20261219a';
-import { channel, rooms, battles, drills, auth, profiles, games, players, highlights, fires, posts, postFires, follows, comments, profileViews, notes, pushSubs, dms, blocks, rsvps, live, nextUp, events, stories, ratings, storage, mode, ready } from './db.js?v=20261219a';
-import { PRO_LINK } from './config.js?v=20261219a';
+import * as E from './engine.js?v=20261219b';
+import * as R from './rec.js?v=20261219b';
+import { channel, rooms, battles, drills, auth, profiles, games, players, highlights, fires, posts, postFires, follows, comments, profileViews, notes, pushSubs, dms, blocks, rsvps, live, nextUp, events, stories, ratings, storage, mode, ready } from './db.js?v=20261219b';
+import { PRO_LINK } from './config.js?v=20261219b';
 const LEVELS = ['Recreation', 'High school', 'College', 'Pro'];
 const LV = { Recreation: 'REC', 'High school': 'HS', College: 'COLLEGE', Pro: 'PRO' };
 const lvBadge = p => p && p.level ? `<span class="lv">${LV[p.level]}</span>` : '';
@@ -26,7 +26,7 @@ async function toJpeg(file, max = 1440) {
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
   return new Promise(r => c.toBlob(b => b.arrayBuffer().then(a => r(new Uint8Array(a))), 'image/jpeg', 0.85));
 }
-const APP_V = '20261219a';
+const APP_V = '20261219b';
 // Moving from biz.higherthan7.com/jamoja to jamoja.io: the old address hands over this phone's Jamoja settings
 // (levels, program, rim spots, goals) in ?carry=. Logins don't move: people sign in once more.
 try { const cq = new URLSearchParams(location.search).get('carry'); if (cq) { const o = JSON.parse(decodeURIComponent(escape(atob(cq)))); for (const k in o) if (/^jm\./.test(k) && typeof o[k] === 'string' && localStorage.getItem(k) == null) localStorage.setItem(k, o[k]); history.replaceState(null, '', location.pathname + location.hash); } } catch (e) { /* nothing to carry */ }
@@ -1298,13 +1298,30 @@ async function shareCard(d, makes, att, verified, noLink) {
   const c = await scoreCanvas(d, makes, att, { verified }); const blob = await new Promise(r => c.toBlob(r, 'image/png'));
   track('score_card', { d: d.id }); await shareFile(new File([blob], `jamoja-${d.id}-${makes}.png`, { type: 'image/png' }), noLink ? `${d.name}: ${makes}/${att} on Jamoja.` : chalText(d, makes, att) + ' ' + chalUrl(d, makes, att));
 }
-async function makeReel(d, videoBlob, makes, att, secs, verified, msg) {
+// The live score badge on a Reel: "4/5" with the last shot's result, shown from that shot until the next one.
+async function tickPng(mk, att, last) {
+  try { await document.fonts.load('80px "Bebas Neue"'); } catch (e) { /* fallback font */ }
+  const c = document.createElement('canvas'); c.width = 200; c.height = 76; const x = c.getContext('2d');
+  x.fillStyle = 'rgba(10,10,11,.82)'; x.beginPath(); x.roundRect ? x.roundRect(3, 3, 194, 70, 35) : x.rect(3, 3, 194, 70); x.fill();
+  x.lineWidth = 3; x.strokeStyle = last === 'make' ? '#ff5a1f' : 'rgba(255,255,255,.25)'; x.stroke();
+  x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#fff'; x.font = '58px "Bebas Neue", Impact, sans-serif'; x.fillText(`${mk}/${att}`, last ? 78 : 100, 42);
+  if (last) { x.font = '26px "Bebas Neue", Impact, sans-serif'; x.fillStyle = last === 'make' ? '#ff5a1f' : '#a3a3a8'; x.fillText(last === 'make' ? 'MAKE' : 'MISS', 156, 41); }
+  return pngOf(c);
+}
+async function reelTicks(list, secs) {
+  const sh = (list || []).slice().sort((a, b) => a.t - b.t).filter(q => q.t >= 0 && q.t <= secs); if (!sh.length || sh.length > 60) return [];
+  const out = [{ png: await tickPng(0, 0, null), from: 0, to: sh[0].t }]; let mk = 0;
+  for (let i = 0; i < sh.length; i++) { if (sh[i].made) mk++; out.push({ png: await tickPng(mk, i + 1, sh[i].made ? 'make' : 'miss'), from: sh[i].t, to: i < sh.length - 1 ? sh[i + 1].t : secs + 1 }); }
+  return out;
+}
+async function makeReel(d, videoBlob, makes, att, secs, verified, msg, list) {
   const say = t => { if (msg) msg.textContent = t; };
   try {
     say('Making your Reel… keep this screen open.');
     const sp = secs > 30 ? secs / 30 : 1, png = await pngOf(await scoreCanvas(d, makes, att, { video: true, speed: sp, verified }));
     const beat = sp > 1 ? await fetch('beats/next-up.m4a').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null) : null;
-    const out = await E.vertical(videoBlob, png, { dur: secs, beat }, pr => say(`Making your Reel… ${Math.round(pr * 100)}%`));
+    const ticks = await reelTicks(list, secs).catch(() => []);
+    const out = await E.vertical(videoBlob, png, { dur: secs, beat, ticks, tickX: 22, tickY: 150 }, pr => say(`Making your Reel… ${Math.round(pr * 100)}%`));
     await E.reset().catch(() => {}); track('reel_made', { d: d.id, sp: Math.round(sp * 10) / 10 });
     await shareFile(new File([out], `jamoja-${d.id}-${makes}-reel.mp4`, { type: 'video/mp4' }), chalText(d, makes, att) + ' ' + chalUrl(d, makes, att), msg);
   } catch (e) { say('Could not make the Reel: ' + (e.message || e)); }
@@ -1909,7 +1926,7 @@ function camDrill(d, opt = {}) {
         } catch (e) { return 'Could not save: ' + esc(e.message); }
       },
       get saveA() { return saveA; },
-      reel: (list, msgEl) => makeReel(d, blob, list.filter(x => x.made).length, list.length, secs, true, msgEl),
+      reel: (list, msgEl) => makeReel(d, blob, list.filter(x => x.made).length, list.length, secs, true, msgEl, list),
       card: list => shareCard(d, list.filter(x => x.made).length, list.length, true),
       chal: list => shareChallenge(d, list.filter(x => x.made).length, list.length),
     });
@@ -2215,7 +2232,7 @@ async function runAutoSpots(hs, btn, done, g) {
   if (busy) return; busy = true; R.keepAwake(true); btn.disabled = true; const t0 = Date.now();
   const say = t => { btn.textContent = t; };
   try {
-    const S = await import('./spot.js?v=20261219a');
+    const S = await import('./spot.js?v=20261219b');
     const shots = hs.filter(h => SHOTS.has(h.play_type || 'Bucket') && h.play_type !== 'Miss');
     const todo = shots.filter(h => h.shot_x == null);
     say('Opening clips…');
@@ -2241,7 +2258,7 @@ async function runAutoSpots(hs, btn, done, g) {
 }
 // Exact shot spots: tap the 4 paint corners on a frame, once per game (same camera). Every shot with a known shooter is remapped.
 async function calibrateCourt(g, hs, done) {
-  const S = await import('./spot.js?v=20261219a');
+  const S = await import('./spot.js?v=20261219b');
   const clip = hs.find(h => h.path); if (!clip) return toast('No clip to calibrate on.');
   const el = document.createElement('div'); el.className = 'rv'; document.body.append(el); document.documentElement.style.overflow = 'hidden';
   const names = ['Baseline, left corner of the paint', 'Baseline, right corner of the paint', 'Free throw line, right end', 'Free throw line, left end'];
@@ -2416,7 +2433,7 @@ async function scanShots(url, rim, zoom, onProgress, host) {
   if (window.JM_TEST) window.JM_TEST.last = { rec, tx, ty, RS };
   return judgeShots(rec, tx, ty, RS);
 }
-if (/[?&]mock=1/.test(location.search)) window.JM_TEST = { scanShots: (...a) => scanShots(...a), scanRim: (...a) => scanRim(...a), clipLayers: (...a) => clipLayers(...a), reviewShots: (...a) => reviewShots(...a), scoreCanvas: (...a) => scoreCanvas(...a), voCall: (...a) => voCall(...a), dotd: () => dotd(), drillById }; // test hook, test mode only
+if (/[?&]mock=1/.test(location.search)) window.JM_TEST = { scanShots: (...a) => scanShots(...a), reelTest: async (blob, list, secs) => E.vertical(blob, await pngOf(await scoreCanvas({ name: '2-Minute Jumpers', kind: 'clock', secs: 120 }, 13, 17, { video: true, speed: secs > 30 ? secs / 30 : 1, verified: true })), { dur: secs, ticks: await reelTicks(list, secs), tickX: 22, tickY: 150 }), scanRim: (...a) => scanRim(...a), clipLayers: (...a) => clipLayers(...a), reviewShots: (...a) => reviewShots(...a), scoreCanvas: (...a) => scoreCanvas(...a), voCall: (...a) => voCall(...a), dotd: () => dotd(), drillById }; // test hook, test mode only
 function judgeShots(rec, tx, ty, RS) {
   const near = rec.filter(r => r[1] && Math.abs(r[1][0] - tx) < RS[1] * 2.5 && Math.abs(r[1][1] - ty) < RS[1] * 2.5).map(r => r[1][2]).sort((a, b) => a - b);
   const diam = near.length ? 2 * Math.sqrt(near[near.length >> 1] / Math.PI) : 0.5 * RS[1] / 1.3;
@@ -2487,7 +2504,7 @@ function countFromVideo(d, file, opt = {}) {
             try { const r2 = await drills.add({ drill_id: d.id, makes: mk, attempts: list.length, secs: Math.round(v.duration || 0), verified: false, video_path: null, marks: list.map(x => x.made ? x.t : -Math.max(0.1, x.t)), place: myCourt() || null }); return opt.onSaved ? await opt.onSaved(r2) : ''; }
             catch (err) { return 'Could not save: ' + esc(err.message); }
           },
-          reel: (list, msgEl) => makeReel(d, file, list.filter(x => x.made).length, list.length, Math.round(v.duration || 30), false, msgEl),
+          reel: (list, msgEl) => makeReel(d, file, list.filter(x => x.made).length, list.length, Math.round(v.duration || 30), false, msgEl, list),
           card: list => shareCard(d, list.filter(x => x.made).length, list.length, false),
           chal: list => shareChallenge(d, list.filter(x => x.made).length, list.length),
         });
@@ -2503,12 +2520,15 @@ function reviewShots(d, url, shots, opt) {
   let list = shots.slice().sort((a, b) => a.t - b.t), cur = -1;
   const mm = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
   el.innerHTML = `<div class="rv-top"><b>${ic('cam')} ${esc(d.name)}: check your shots</b><button class="rv-x" data-x aria-label="Close">✕</button></div>
-    <div class="rv-vw"><video class="rv-v" src="${url}" playsinline controls></video></div>
+    <div class="rv-vw"><video class="rv-v" src="${url}" playsinline controls></video><div class="rs-live" aria-live="off"></div></div>
     <div class="rv-p"><div class="rs-tot"></div><p class="mu" style="margin:4px 0 8px;font-size:13px">Tap a shot to watch it, then mark it Make or Miss.</p><div class="rv-c rs-list"></div><div class="rs-sel"></div>
     <button class="btn s g" data-addm type="button" style="margin-top:10px">+ Add a make here</button> <button class="btn s g" data-addx type="button" style="margin-top:10px">+ Add a miss here</button></div>
     <div class="rv-nav"><button class="btn" data-save>Save</button></div>`;
-  const v = el.querySelector('video');
-  const draw = () => {
+  const v = el.querySelector('video'), live = el.querySelector('.rs-live');
+  // Score as the video plays: makes/shots up to this moment, so you can watch the count climb shot by shot.
+  const tick = () => { const upto = list.filter(x => x.t <= v.currentTime + 0.05), lst = upto[upto.length - 1]; live.innerHTML = `<b>${upto.filter(x => x.made).length}/${upto.length}</b>${lst ? `<i class="${lst.made ? 'mk' : ''}">${lst.made ? 'MAKE' : 'MISS'}</i>` : ''}`; };
+  v.addEventListener('timeupdate', tick); v.addEventListener('seeked', tick);
+  const draw = () => { tick();
     const mk = list.filter(x => x.made).length;
     el.querySelector('.rs-tot').innerHTML = `<b style="font:400 40px/1 'Bebas Neue',Impact,sans-serif">${mk}/${list.length}</b> <span class="mu">${list.length ? Math.round(mk / list.length * 100) + '%' : ''} ${d.kind === 'shots' && list.length !== d.n ? `· drill is ${d.n} shots` : ''}</span>${d.kind === 'shots' && list.length > d.n ? `<p class="rs-warn">Found ${list.length - d.n} more than ${d.n}. Long-press any extra to remove it.</p>` : ''}`;
     el.querySelector('.rs-list').innerHTML = list.map((x, i) => `<button class="chip ${x.made ? 'on' : ''} ${i === cur ? 'me' : ''}" data-i="${i}">#${i + 1} ${mm(x.t)} ${x.made ? 'MAKE' : 'miss'}</button>`).join('') || '<span class="mu">No shots found. Play the video and add them.</span>';
