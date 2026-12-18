@@ -1,7 +1,7 @@
-import * as E from './engine.js?v=20261218a';
-import * as R from './rec.js?v=20261218a';
-import { channel, rooms, battles, drills, auth, profiles, games, players, highlights, fires, posts, postFires, follows, comments, profileViews, notes, pushSubs, dms, blocks, rsvps, live, nextUp, events, stories, ratings, storage, mode, ready } from './db.js?v=20261218a';
-import { PRO_LINK } from './config.js?v=20261218a';
+import * as E from './engine.js?v=20261218b';
+import * as R from './rec.js?v=20261218b';
+import { channel, rooms, battles, drills, auth, profiles, games, players, highlights, fires, posts, postFires, follows, comments, profileViews, notes, pushSubs, dms, blocks, rsvps, live, nextUp, events, stories, ratings, storage, mode, ready } from './db.js?v=20261218b';
+import { PRO_LINK } from './config.js?v=20261218b';
 const LEVELS = ['Recreation', 'High school', 'College', 'Pro'];
 const LV = { Recreation: 'REC', 'High school': 'HS', College: 'COLLEGE', Pro: 'PRO' };
 const lvBadge = p => p && p.level ? `<span class="lv">${LV[p.level]}</span>` : '';
@@ -26,7 +26,7 @@ async function toJpeg(file, max = 1440) {
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
   return new Promise(r => c.toBlob(b => b.arrayBuffer().then(a => r(new Uint8Array(a))), 'image/jpeg', 0.85));
 }
-const APP_V = '20261218a';
+const APP_V = '20261218b';
 // Moving from biz.higherthan7.com/jamoja to jamoja.io: the old address hands over this phone's Jamoja settings
 // (levels, program, rim spots, goals) in ?carry=. Logins don't move: people sign in once more.
 try { const cq = new URLSearchParams(location.search).get('carry'); if (cq) { const o = JSON.parse(decodeURIComponent(escape(atob(cq)))); for (const k in o) if (/^jm\./.test(k) && typeof o[k] === 'string' && localStorage.getItem(k) == null) localStorage.setItem(k, o[k]); history.replaceState(null, '', location.pathname + location.hash); } } catch (e) { /* nothing to carry */ }
@@ -1111,6 +1111,11 @@ const DRILLS = [
   { id: 'behind-back', name: 'Behind the Back', kind: 'reps', secs: 30, count: 'switch', move: 'behind', tag: 'Handles', how: 'Wrap the ball behind your back from one hand to the other. Keep it tight to your hips.' },
   { id: 'misdirection', name: 'Misdirection Crossover', kind: 'reps', secs: 30, count: 'switch', move: 'mis', tag: 'Handles', how: 'Sell the hesitation with your head and shoulders, then cross hard the other way. Every cross counts.' },
   { id: 'figure-8', name: 'Figure 8', kind: 'reps', secs: 30, count: 'switch', move: 'fig8', tag: 'Handles', how: 'Dribble a figure 8 through and around your legs without stopping. Every side change counts.' },
+  { id: 'in-out', name: 'In and Out', kind: 'reps', secs: 30, count: 'bounce', move: 'inout', tag: 'Handles', how: 'Same hand the whole set: fake the cross by rolling your hand over the ball, then pull it back out. Every dribble counts. Switch hands next set.' },
+  { id: 'tween-cross', name: 'Tween Cross', kind: 'reps', secs: 30, count: 'switch', move: 'tweencross', tag: 'Handles', how: 'The Tim Hardaway classic: between the legs, then a hard crossover right away. Every side change counts.' },
+  { id: 'tween-behind', name: 'Tween Cross, Behind the Back', kind: 'reps', secs: 30, count: 'switch', move: 'tweenbehind', tag: 'Handles', how: 'Between the legs, crossover, then wrap it behind your back. Chain all three, then go again. Every side change counts.' },
+  { id: 'inout-cross', name: 'In and Out Cross', kind: 'reps', secs: 30, count: 'switch', move: 'inoutcross', tag: 'Handles', how: 'Sell the in and out, then cross it over the other way. Stay low and change speed. Every cross counts.' },
+  { id: 'double-cross', name: 'Double Crossover', kind: 'reps', secs: 30, count: 'switch', move: 'cross', tag: 'Handles', how: 'Two quick crossovers back to back, then reset. Low and tight. Every cross counts.' },
 ];
 const drillById = id => DRILLS.find(d => d.id === id) || (typeof SESS_DRILLS !== 'undefined' ? SESS_DRILLS.find(d => d.id === id) : undefined);
 const pctOf = (m, a) => a ? Math.round(m / a * 100) : 0;
@@ -1428,8 +1433,8 @@ const H_PLAN = {
   60: [['h-warm', 360], ['h-moves', 660], ['h-two', 540], ['h-combo', 660], ['h-move', 540], ['h-eyes', 420], ['h-surv', 240]],
 };
 const H_INT = { rookie: [30, 20], pro: [40, 15], legend: [45, 10] }; // work, rest seconds
-const H_MOVES = { rookie: ['Pound dribble, right hand', 'Pound dribble, left hand', 'Crossover', 'In and out, right hand', 'In and out, left hand'], pro: ['Crossover', 'Between the legs', 'Behind the back', 'In and out', 'Figure 8', 'Low pound, weak hand'], legend: ['Crossover', 'Between the legs', 'Behind the back', 'Figure 8', 'Spider dribble', 'Between, behind, cross', 'Weak hand only, everything'] };
-const H_COMBO = ['cross', 'between', 'behind', 'in and out', 'hesi', 'double cross', 'retreat'];
+const H_MOVES = { rookie: ['Pound dribble, right hand', 'Pound dribble, left hand', 'Crossover', 'In and out, right hand', 'In and out, left hand'], pro: ['Crossover', 'Between the legs', 'Behind the back', 'In and out', 'In and out cross', 'Tween cross', 'Figure 8', 'Low pound, weak hand'], legend: ['Crossover', 'Between the legs', 'Behind the back', 'Figure 8', 'Spider dribble', 'Between, behind, cross', 'Tween cross into behind the back', 'In and out cross', 'Double crossover', 'Weak hand only, everything'] };
+const H_COMBO = ['cross', 'between', 'behind', 'in and out', 'hesi', 'tween cross', 'double cross', 'in and out cross', 'retreat', 'behind the back cross'];
 // Timeline for one block: [second, big text on screen, what the voice says]
 function hSchedule(id, secs, lvl) {
   const [W, Rs] = H_INT[lvl], out = [], rot = (list, n) => list[n % list.length];
@@ -1440,7 +1445,7 @@ function hSchedule(id, secs, lvl) {
   if (id === 'h-move') intervals(['Zig-zag crossovers', 'Hesitation into a drive', 'Retreat dribble, re-attack', 'Speed dribble, then stop on a dime', 'Between the legs into a drive'], m => m + '. Full speed.');
   if (id === 'h-combo') { const base = { rookie: 2, pro: 3, legend: 4 }[lvl]; for (let t = 0, i = 0; t < secs - 10; t += W + Rs, i++) { const len = base + Math.floor(i / 3), c = Array.from({ length: len }, (_, k) => H_COMBO[(i * 3 + k * 2) % H_COMBO.length]).join(', '); out.push([t, c, `Combo: ${c}. Go!`]); if (W > 25) out.push([t + Math.round(W / 2), c, 'Again. Faster.']); out.push([t + W, 'Rest', 'Rest.']); } }
   if (id === 'h-eyes') { const gap = { rookie: 4, pro: 2.5, legend: 1.6 }[lvl], calls = ['Left!', 'Right!', 'Retreat!', 'Attack!', 'Cross!', 'Freeze!', 'Between!']; out.push([0, 'Eyes up', 'Eyes up. Keep dribbling and react to every call.']); for (let t = 4, i = 0; t < secs - 2; t += gap, i++) out.push([Math.round(t * 10) / 10, calls[(i * 5 + Math.floor(t)) % calls.length].replace('!', ''), calls[(i * 5 + Math.floor(t)) % calls.length]]); }
-  if (id === 'h-surv') { out.push([0, 'Survival', 'Survival. Keep it alive to the buzzer.']); const mv = ['Pound', 'Cross', 'Between', 'Behind', 'In and out']; let t = 4, gap = lvl === 'rookie' ? 4 : 3, i = 0; while (t < secs - 1) { out.push([Math.round(t * 10) / 10, mv[i % mv.length], mv[i % mv.length] + '!']); t += gap; gap = Math.max(lvl === 'legend' ? 0.9 : 1.3, gap * 0.95); i++; } }
+  if (id === 'h-surv') { out.push([0, 'Survival', 'Survival. Keep it alive to the buzzer.']); const mv = ['Pound', 'Cross', 'Between', 'Behind', 'In and out', 'Tween cross']; let t = 4, gap = lvl === 'rookie' ? 4 : 3, i = 0; while (t < secs - 1) { out.push([Math.round(t * 10) / 10, mv[i % mv.length], mv[i % mv.length] + '!']); t += gap; gap = Math.max(lvl === 'legend' ? 0.9 : 1.3, gap * 0.95); i++; } }
   return out.sort((a, b) => a[0] - b[0]);
 }
 function handlesRun({ plan, lvl }) {
@@ -1960,7 +1965,7 @@ function camDrill(d, opt = {}) {
 }
 // ---------- Handles drills: phone faces you, the camera counts reps from motion at knee height (where the ball lives).
 // 'bounce' counts every dribble (a spike of motion near the floor). 'switch' counts every time the ball changes sides.
-const MOVE_PATH = { bounce: 'M100 40 L100 112', cross: 'M58 112 L100 80 L142 112 L100 80 Z', legs: 'M62 112 Q100 128 138 112 Q100 128 62 112', behind: 'M62 96 Q100 60 138 96 Q100 60 62 96', mis: 'M58 112 L78 98 L58 112 L100 80 L142 112 L122 98 L142 112 L100 80 Z', fig8: 'M100 100 C70 70 50 120 100 100 C150 80 130 130 100 100' };
+const MOVE_PATH = { bounce: 'M100 40 L100 112', cross: 'M58 112 L100 80 L142 112 L100 80 Z', legs: 'M62 112 Q100 128 138 112 Q100 128 62 112', behind: 'M62 96 Q100 60 138 96 Q100 60 62 96', mis: 'M58 112 L78 98 L58 112 L100 80 L142 112 L122 98 L142 112 L100 80 Z', fig8: 'M100 100 C70 70 50 120 100 100 C150 80 130 130 100 100', inout: 'M120 112 Q96 100 112 84 Q130 98 120 112', tweencross: 'M62 112 Q100 128 138 112 L100 80 L62 112', tweenbehind: 'M62 112 Q100 128 138 112 L100 80 L62 112 Q100 60 138 96', inoutcross: 'M120 112 Q100 100 116 86 L142 112 L100 80 L58 112' };
 function moveDemo(d) {
   return `<svg class="mv" viewBox="0 0 200 140" aria-hidden="true"><circle cx="100" cy="22" r="10" class="mv-b"/><path d="M100 32v42M100 74l-26 50M100 74l26 50M100 44l-38 28M100 44l38 28" class="mv-b"/><path d="${MOVE_PATH[d.move] || MOVE_PATH.bounce}" class="mv-p"/><circle r="8" class="mv-ball" style="offset-path:path('${MOVE_PATH[d.move] || MOVE_PATH.bounce}')"/></svg>`;
 }
@@ -2210,7 +2215,7 @@ async function runAutoSpots(hs, btn, done, g) {
   if (busy) return; busy = true; R.keepAwake(true); btn.disabled = true; const t0 = Date.now();
   const say = t => { btn.textContent = t; };
   try {
-    const S = await import('./spot.js?v=20261218a');
+    const S = await import('./spot.js?v=20261218b');
     const shots = hs.filter(h => SHOTS.has(h.play_type || 'Bucket') && h.play_type !== 'Miss');
     const todo = shots.filter(h => h.shot_x == null);
     say('Opening clips…');
@@ -2236,7 +2241,7 @@ async function runAutoSpots(hs, btn, done, g) {
 }
 // Exact shot spots: tap the 4 paint corners on a frame, once per game (same camera). Every shot with a known shooter is remapped.
 async function calibrateCourt(g, hs, done) {
-  const S = await import('./spot.js?v=20261218a');
+  const S = await import('./spot.js?v=20261218b');
   const clip = hs.find(h => h.path); if (!clip) return toast('No clip to calibrate on.');
   const el = document.createElement('div'); el.className = 'rv'; document.body.append(el); document.documentElement.style.overflow = 'hidden';
   const names = ['Baseline, left corner of the paint', 'Baseline, right corner of the paint', 'Free throw line, right end', 'Free throw line, left end'];
