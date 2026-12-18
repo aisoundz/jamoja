@@ -479,6 +479,7 @@ h2{margin:var(--s5) 0 var(--s3)}
 .rv.rvs .rv-vw{flex:0 0 32vh}
 .rv.rvs .rv-p{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 .rv.rvs .rv-c{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.rv.rvs .rs-selb{display:flex;align-items:center;gap:8px;margin-top:10px;padding:10px;border:1px solid var(--o);border-radius:14px}.rv.rvs .rs-selb span{flex:1;font-weight:600;font-size:14px}.rv.rvs .rs-selb .btn{min-width:64px}
 .rv.rvs .rv-c .chip{font-size:13px;padding:8px 4px;text-align:center;white-space:nowrap}
 .rs-warn{margin:6px 0 0;font-size:13px;color:#ffd23f}
 .coach{display:flex;flex-direction:column;gap:4px;border-color:var(--o);background:linear-gradient(160deg,#ff5a1f1c,var(--p) 65%);text-decoration:none;color:var(--ink);margin-bottom:12px}
@@ -514,14 +515,14 @@ h2{margin:var(--s5) 0 var(--s3)}
 <header class="top"><a class="logo" href="#/" aria-label="Jamoja home">JAM<i></i>JA</a><div class="tr" id="tr"></div></header>
 <nav class="bn" id="nav" hidden aria-label="Main"></nav>
 <main id="view" aria-live="polite"><p class="mu">Loading…</p></main>
-<script>window.JM_V='20261212a';
+<script>window.JM_V='20261218a';
 // Safety net: if the app has not started in 10 s (a stale or failed file), offer a clean reload instead of "Loading…" forever.
 window.addEventListener('error', e => { window.JM_ERR = (e && e.message) || 'error'; }, true);
 setTimeout(() => { if (window.JM_BOOTED) return; const v = document.getElementById('view'); if (!v) return;
   v.innerHTML = '<div style="text-align:center;padding:40px 16px"><p style="font-size:17px;margin:0 0 6px">Jamoja is taking too long to start.</p><p class="mu" style="margin:0 0 16px;font-size:14px">' + (window.JM_ERR ? 'Something did not load right.' : 'Your connection may be slow.') + '</p><button class="btn" id="jmreload" style="min-width:200px">Tap to reload</button></div>';
   document.getElementById('jmreload').onclick = () => { const u = new URL(location.href); u.searchParams.set('r', Date.now()); location.replace(u.href); };
 }, 10000);</script>
-<script src="vendor/supabase.js?v=20261212a"></script>
-<script type="module" src="app.js?v=20261212a"></script>
+<script src="vendor/supabase.js?v=20261218a"></script>
+<script type="module" src="app.js?v=20261218a"></script>
 </body>
 </html>

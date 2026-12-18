@@ -1,7 +1,7 @@
-import * as E from './engine.js?v=20261212a';
-import * as R from './rec.js?v=20261212a';
-import { channel, rooms, battles, drills, auth, profiles, games, players, highlights, fires, posts, postFires, follows, comments, profileViews, notes, pushSubs, dms, blocks, rsvps, live, nextUp, events, stories, ratings, storage, mode, ready } from './db.js?v=20261212a';
-import { PRO_LINK } from './config.js?v=20261212a';
+import * as E from './engine.js?v=20261218a';
+import * as R from './rec.js?v=20261218a';
+import { channel, rooms, battles, drills, auth, profiles, games, players, highlights, fires, posts, postFires, follows, comments, profileViews, notes, pushSubs, dms, blocks, rsvps, live, nextUp, events, stories, ratings, storage, mode, ready } from './db.js?v=20261218a';
+import { PRO_LINK } from './config.js?v=20261218a';
 const LEVELS = ['Recreation', 'High school', 'College', 'Pro'];
 const LV = { Recreation: 'REC', 'High school': 'HS', College: 'COLLEGE', Pro: 'PRO' };
 const lvBadge = p => p && p.level ? `<span class="lv">${LV[p.level]}</span>` : '';
@@ -26,7 +26,7 @@ async function toJpeg(file, max = 1440) {
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
   return new Promise(r => c.toBlob(b => b.arrayBuffer().then(a => r(new Uint8Array(a))), 'image/jpeg', 0.85));
 }
-const APP_V = '20261212a';
+const APP_V = '20261218a';
 // Moving from biz.higherthan7.com/jamoja to jamoja.io: the old address hands over this phone's Jamoja settings
 // (levels, program, rim spots, goals) in ?carry=. Logins don't move: people sign in once more.
 try { const cq = new URLSearchParams(location.search).get('carry'); if (cq) { const o = JSON.parse(decodeURIComponent(escape(atob(cq)))); for (const k in o) if (/^jm\./.test(k) && typeof o[k] === 'string' && localStorage.getItem(k) == null) localStorage.setItem(k, o[k]); history.replaceState(null, '', location.pathname + location.hash); } } catch (e) { /* nothing to carry */ }
@@ -2210,7 +2210,7 @@ async function runAutoSpots(hs, btn, done, g) {
   if (busy) return; busy = true; R.keepAwake(true); btn.disabled = true; const t0 = Date.now();
   const say = t => { btn.textContent = t; };
   try {
-    const S = await import('./spot.js?v=20261212a');
+    const S = await import('./spot.js?v=20261218a');
     const shots = hs.filter(h => SHOTS.has(h.play_type || 'Bucket') && h.play_type !== 'Miss');
     const todo = shots.filter(h => h.shot_x == null);
     say('Opening clips…');
@@ -2236,7 +2236,7 @@ async function runAutoSpots(hs, btn, done, g) {
 }
 // Exact shot spots: tap the 4 paint corners on a frame, once per game (same camera). Every shot with a known shooter is remapped.
 async function calibrateCourt(g, hs, done) {
-  const S = await import('./spot.js?v=20261212a');
+  const S = await import('./spot.js?v=20261218a');
   const clip = hs.find(h => h.path); if (!clip) return toast('No clip to calibrate on.');
   const el = document.createElement('div'); el.className = 'rv'; document.body.append(el); document.documentElement.style.overflow = 'hidden';
   const names = ['Baseline, left corner of the paint', 'Baseline, right corner of the paint', 'Free throw line, right end', 'Free throw line, left end'];
@@ -2488,7 +2488,7 @@ function reviewShots(d, url, shots, opt) {
   const mm = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
   el.innerHTML = `<div class="rv-top"><b>${ic('cam')} ${esc(d.name)}: check your shots</b><button class="rv-x" data-x aria-label="Close">✕</button></div>
     <div class="rv-vw"><video class="rv-v" src="${url}" playsinline controls></video></div>
-    <div class="rv-p"><div class="rs-tot"></div><p class="mu" style="margin:4px 0 8px;font-size:13px">Tap a shot to watch it. Tap it again to switch make or miss. Long-press to remove it.</p><div class="rv-c rs-list"></div>
+    <div class="rv-p"><div class="rs-tot"></div><p class="mu" style="margin:4px 0 8px;font-size:13px">Tap a shot to watch it, then mark it Make or Miss.</p><div class="rv-c rs-list"></div><div class="rs-sel"></div>
     <button class="btn s g" data-addm type="button" style="margin-top:10px">+ Add a make here</button> <button class="btn s g" data-addx type="button" style="margin-top:10px">+ Add a miss here</button></div>
     <div class="rv-nav"><button class="btn" data-save>Save</button></div>`;
   const v = el.querySelector('video');
@@ -2496,15 +2496,16 @@ function reviewShots(d, url, shots, opt) {
     const mk = list.filter(x => x.made).length;
     el.querySelector('.rs-tot').innerHTML = `<b style="font:400 40px/1 'Bebas Neue',Impact,sans-serif">${mk}/${list.length}</b> <span class="mu">${list.length ? Math.round(mk / list.length * 100) + '%' : ''} ${d.kind === 'shots' && list.length !== d.n ? `· drill is ${d.n} shots` : ''}</span>${d.kind === 'shots' && list.length > d.n ? `<p class="rs-warn">Found ${list.length - d.n} more than ${d.n}. Long-press any extra to remove it.</p>` : ''}`;
     el.querySelector('.rs-list').innerHTML = list.map((x, i) => `<button class="chip ${x.made ? 'on' : ''} ${i === cur ? 'me' : ''}" data-i="${i}">#${i + 1} ${mm(x.t)} ${x.made ? 'MAKE' : 'miss'}</button>`).join('') || '<span class="mu">No shots found. Play the video and add them.</span>';
+    const sx = list[cur]; el.querySelector('.rs-sel').innerHTML = sx ? `<div class="rs-selb"><span>Shot #${cur + 1} at ${mm(sx.t)}</span><button class="btn s ${sx.made ? '' : 'g'}" data-set="1" type="button">Make</button><button class="btn s ${sx.made ? 'g' : ''}" data-set="0" type="button">Miss</button><button class="lnkb" data-rm type="button">Remove</button></div>` : '';
   };
-  let pressT = null;
-  el.addEventListener('pointerdown', e => { const b = e.target.closest('[data-i]'); if (!b) return; pressT = setTimeout(() => { list.splice(+b.dataset.i, 1); cur = -1; pressT = 'done'; draw(); }, 650); });
-  el.addEventListener('pointerup', () => { if (pressT && pressT !== 'done') clearTimeout(pressT); });
   el.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.x !== undefined) { if (!confirmIn(b)) return; unguard(); el.remove(); document.documentElement.style.overflow = ''; return opt.onCancel && opt.onCancel(); }
-    if (b.dataset.i !== undefined) { if (pressT === 'done') { pressT = null; return; } const i = +b.dataset.i; if (i === cur) list[i].made = !list[i].made; else { cur = i; v.currentTime = Math.max(0, list[i].t - 2.5); v.play().catch(() => {}); } draw(); return; }
-    if (b.dataset.addm !== undefined || b.dataset.addx !== undefined) { list.push({ t: +v.currentTime.toFixed(1), made: b.dataset.addm !== undefined }); list.sort((a, c) => a.t - c.t); draw(); return; }
+    // Tapping a shot only selects and replays it. Make/Miss SET the result (never toggle), so a double tap can't flip it back.
+    if (b.dataset.i !== undefined) { const i = +b.dataset.i; cur = i; v.currentTime = Math.max(0, list[i].t - 2.5); v.play().catch(() => {}); draw(); return; }
+    if (b.dataset.set !== undefined) { if (list[cur]) list[cur].made = b.dataset.set === '1'; draw(); return; }
+    if (b.dataset.rm !== undefined) { if (list[cur]) { list.splice(cur, 1); cur = -1; } draw(); return; }
+    if (b.dataset.addm !== undefined || b.dataset.addx !== undefined) { const nx = { t: +v.currentTime.toFixed(1), made: b.dataset.addm !== undefined }; list.push(nx); list.sort((a, c) => a.t - c.t); cur = list.indexOf(nx); draw(); return; }
     if (b.dataset.save !== undefined) { b.disabled = true; b.textContent = 'Saving…'; const note = await opt.onSave(list); el.querySelector('.rv-p').innerHTML = `<div class="dr-res"><span class="dr-new">${ic('cam')} COUNTED FROM YOUR VIDEO</span><div class="dr-big">${list.filter(x => x.made).length}/${list.length}</div>${note ? `<p class="dr-note">${note}</p>` : ''}</div>`; el.querySelector('.rv-nav').innerHTML = `${opt.saveA ? '' : ''}<button class="btn" data-done>Done</button>`; if (opt.saveA) el.querySelector('.rv-nav').prepend(opt.saveA);
       if (opt.reel) el.querySelector('.dr-res').insertAdjacentHTML('beforeend', `<div class="rs-sh"><button class="btn" data-reel>🎬 Make a Reel</button><button class="btn g" data-card>Score card</button><button class="btn g" data-chal>Challenge link</button></div><p class="mu rs-rm"></p>`);
       return; }
