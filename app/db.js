@@ -2,7 +2,7 @@
 //  live  : Supabase (when config.js has a URL and key)
 //  local : everything saved on this phone in IndexedDB (no database connected yet)
 //  mock  : in memory, for automated tests (?mock=1)
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=20261219b';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=20261219c';
 
 const MOCK = new URLSearchParams(location.search).has('mock');
 const configured = !!(SUPABASE_URL && SUPABASE_KEY);
@@ -468,6 +468,31 @@ export const rsvps = {
     if (sb) { if (on) { const r = await sb.from('rsvps').insert({ game_id: gameId }); if (r.error && !/duplicate/i.test(r.error.message)) throw new Error(r.error.message); } else chk(await sb.from('rsvps').delete().eq('game_id', gameId).eq('user_id', me)); return; }
     M.rsvps = M.rsvps || {}; const k = gameId + ':' + me; if (on) M.rsvps[k] = { game_id: gameId, user_id: me }; else delete M.rsvps[k]; await save();
   },
+};
+// Courts anyone can add (name + where it is), and pins: "I'm playing / training here from 5 to 6".
+export const courts = {
+  async list() {
+    if (sb) return chk(await sb.from('courts').select('id,name,address,lat,lng,created_at').order('created_at').limit(500));
+    return Object.values(M.courts || {});
+  },
+  async byName(name) {
+    if (sb) { const r = chk(await sb.from('courts').select('id,name,address,lat,lng').ilike('name', name.replace(/[%_]/g, m => '\\' + m)).limit(1)); return r[0] || null; }
+    return Object.values(M.courts || {}).find(c => c.name.toLowerCase() === name.toLowerCase()) || null;
+  },
+  async add(c) {
+    if (sb) return chk(await sb.from('courts').insert(c).select('id,name,address,lat,lng').single());
+    M.courts = M.courts || {}; const r = { id: uid(), created_at: now(), created_by: M.session && M.session.id, ...c }; M.courts[r.id] = r; await save(); return r;
+  },
+  async pins(courtIds) { // pins that haven't ended yet
+    const t = new Date().toISOString();
+    if (sb) { let q = sb.from('court_pins').select(`id,court_id,user_id,kind,starts_at,ends_at,note, user:profiles!court_pins_user_id_fkey(${PROF})`).gt('ends_at', t).order('starts_at').limit(300); if (courtIds) q = q.in('court_id', courtIds); return chk(await q); }
+    return Object.values(M.pins || {}).filter(p => p.ends_at > t && (!courtIds || courtIds.includes(p.court_id))).map(p => ({ ...p, user: M.profiles[p.user_id] }));
+  },
+  async pin(row) {
+    if (sb) return chk(await sb.from('court_pins').insert(row).select().single());
+    M.pins = M.pins || {}; const r = { id: uid(), created_at: now(), user_id: M.session.id, ...row }; M.pins[r.id] = r; await save(); return r;
+  },
+  async unpin(id) { if (sb) { chk(await sb.from('court_pins').delete().eq('id', id)); return; } if (M.pins) delete M.pins[id]; await save(); },
 };
 export const live = {
   async add(row) { if (sb) { chk(await sb.from('live_segments').insert(row)); return; } M.live = M.live || []; M.live.push({ id: uid(), user_id: M.session.id, created_at: now(), ...row }); await save(); },

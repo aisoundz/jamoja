@@ -1,7 +1,7 @@
-import * as E from './engine.js?v=20261219b';
-import * as R from './rec.js?v=20261219b';
-import { channel, rooms, battles, drills, auth, profiles, games, players, highlights, fires, posts, postFires, follows, comments, profileViews, notes, pushSubs, dms, blocks, rsvps, live, nextUp, events, stories, ratings, storage, mode, ready } from './db.js?v=20261219b';
-import { PRO_LINK } from './config.js?v=20261219b';
+import * as E from './engine.js?v=20261219c';
+import * as R from './rec.js?v=20261219c';
+import { channel, rooms, battles, drills, auth, profiles, games, players, highlights, fires, posts, postFires, follows, comments, profileViews, notes, pushSubs, dms, blocks, rsvps, courts, live, nextUp, events, stories, ratings, storage, mode, ready } from './db.js?v=20261219c';
+import { PRO_LINK } from './config.js?v=20261219c';
 const LEVELS = ['Recreation', 'High school', 'College', 'Pro'];
 const LV = { Recreation: 'REC', 'High school': 'HS', College: 'COLLEGE', Pro: 'PRO' };
 const lvBadge = p => p && p.level ? `<span class="lv">${LV[p.level]}</span>` : '';
@@ -26,7 +26,7 @@ async function toJpeg(file, max = 1440) {
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
   return new Promise(r => c.toBlob(b => b.arrayBuffer().then(a => r(new Uint8Array(a))), 'image/jpeg', 0.85));
 }
-const APP_V = '20261219b';
+const APP_V = '20261219c';
 // Moving from biz.higherthan7.com/jamoja to jamoja.io: the old address hands over this phone's Jamoja settings
 // (levels, program, rim spots, goals) in ?carry=. Logins don't move: people sign in once more.
 try { const cq = new URLSearchParams(location.search).get('carry'); if (cq) { const o = JSON.parse(decodeURIComponent(escape(atob(cq)))); for (const k in o) if (/^jm\./.test(k) && typeof o[k] === 'string' && localStorage.getItem(k) == null) localStorage.setItem(k, o[k]); history.replaceState(null, '', location.pathname + location.hash); } } catch (e) { /* nothing to carry */ }
@@ -268,6 +268,7 @@ async function route() {
     if (parts[0] === 'g' && parts[1]) return await gamePage(parts[1]);
     if (parts[0] === 'u' && parts[1] && (parts[2] === 'followers' || parts[2] === 'following')) return await followPage(decodeURIComponent(parts[1]), parts[2]);
     if (parts[0] === 'u' && parts[1]) return await profilePage(decodeURIComponent(parts[1]));
+    if (parts[0] === 'courts') return await findCourts();
     if (parts[0] === 'court' && parts[1]) return await courtPage(decodeURIComponent(parts[1]));
     if (parts[0] === 'drills') return await drillsPage();
     if (parts[0] === 'report') return await reportPage();
@@ -816,8 +817,9 @@ async function runsRail() {
   await storage.prep(list.map(g => g.owner && g.owner.avatar).filter(Boolean));
   const soon = g => Math.abs(new Date(g.starts_at) - Date.now()) < 3 * 3600e3 && new Date(g.starts_at) <= Date.now() + 15 * 60e3;
   list = list.filter(g => liveIds.has(g.id) || new Date(g.starts_at) > Date.now() - 3 * 3600e3); // a run that started over 3 hours ago is over
-  if (!list.length) return banner; // nothing scheduled: no empty box on Home (Post a run lives on the + screen)
-  return banner + `<div class="runs"><div class="runs-h"><b>Runs</b><a href="#/new?run=1">+ Post a run</a></div><div class="rail">${list.length ? list.map(g => `<a class="runc ${liveIds.has(g.id) ? 'onair' : soon(g) ? 'now' : ''}" href="#/g/${g.id}"><span class="rt">${liveIds.has(g.id) ? '🔴 LIVE' : soon(g) ? '● ON NOW' : esc(whenLabel(g.starts_at))}</span><b>${esc(g.title)}</b><span class="mu">${esc(g.place || g.sport)}</span><span class="rg">${g.owner ? avatar(g.owner, 22) : ''}<span>${g.going + 1} in</span></span></a>`).join('')
+  const findC = `<a class="card fcl" href="#/courts">${ic('pin')}<span><b>Find a court</b><span class="mu">See where people are playing and pin your run</span></span><span class="mu">›</span></a>`;
+  if (!list.length) return banner + findC; // nothing scheduled: just the court finder (Post a run lives on the + screen)
+  return banner + `<div class="runs"><div class="runs-h"><b>Runs</b><span><a href="#/courts">Find a court</a> · <a href="#/new?run=1">+ Post a run</a></span></div><div class="rail">${list.length ? list.map(g => `<a class="runc ${liveIds.has(g.id) ? 'onair' : soon(g) ? 'now' : ''}" href="#/g/${g.id}"><span class="rt">${liveIds.has(g.id) ? '🔴 LIVE' : soon(g) ? '● ON NOW' : esc(whenLabel(g.starts_at))}</span><b>${esc(g.title)}</b><span class="mu">${esc(g.place || g.sport)}</span><span class="rg">${g.owner ? avatar(g.owner, 22) : ''}<span>${g.going + 1} in</span></span></a>`).join('')
     : `<a class="runs-empty" href="#/new?run=1"><span class="mu">No runs yet. Tell your crew where you're playing.</span><b>Post one</b></a>`}</div></div>`;
 }
 // Final score from the scoreboard kept while filming (or typed in after). Owner can add or fix it.
@@ -1005,17 +1007,106 @@ async function courtPage(place) {
   const regs = {}; for (const g of runs) if (g.owner) { const r = regs[g.owner.handle] || (regs[g.owner.handle] = { u: g.owner, n: 0 }); r.n++; }
   const regulars = Object.values(regs).sort((a, b) => b.n - a.n).slice(0, 8);
   await storage.prep([...hs.flatMap(h => [h.path, h.poster]), ...board.map(k => k.u.avatar), ...regulars.map(r => r.u.avatar)].filter(Boolean));
-  const ll = runs.find(g => g.lat != null);
+  const ct = await courts.byName(place).catch(() => null);
+  const ll = ct && ct.lat != null ? ct : runs.find(g => g.lat != null);
   const map = ll ? `https://www.google.com/maps/search/?api=1&query=${ll.lat},${ll.lng}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}`;
+  const dir = ll ? `https://www.google.com/maps/dir/?api=1&destination=${ll.lat},${ll.lng}` : `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(place)}`;
+  const embed = `https://maps.google.com/maps?q=${ll ? `${ll.lat},${ll.lng}` : encodeURIComponent(place)}&z=16&output=embed`;
+  const pins = ct ? await courts.pins([ct.id]).catch(() => []) : [];
+  await storage.prep(pins.map(p => p.user && p.user.avatar).filter(Boolean));
   V.innerHTML = `<div class="court-h"><span class="mu">COURT</span><h1>${esc(place)}</h1><p class="mu">${runs.length} run${runs.length === 1 ? '' : 's'} · ${hs.length} highlight${hs.length === 1 ? '' : 's'} · <a href="${map}" target="_blank" rel="noopener">Map</a></p></div>
     ${runs.some(g => liveIds.has(g.id)) ? `<a class="card livebar" href="#/g/${runs.find(g => liveIds.has(g.id)).id}"><span class="lvdot"></span><b>Live here right now</b><span class="mu">Tap to watch</span></a>` : ''}
-    <div id="cpotw"></div><a class="btn w" href="#/new?run=1&place=${encodeURIComponent(place)}" style="margin:12px 0">+ Post a run here</a>
+    <div class="cmap"><iframe src="${esc(embed)}" title="Map of ${esc(place)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe></div>
+    <div class="row" style="gap:8px;margin:10px 0"><button class="btn" id="cpin" type="button" style="flex:1">${ic('pin')} Pin me here</button><a class="btn g" href="${dir}" target="_blank" rel="noopener" style="flex:1">Directions</a></div>
+    ${pinList(pins)}
+    <div id="cpotw"></div><a class="btn w g" href="#/new?run=1&place=${encodeURIComponent(place)}" style="margin:12px 0">+ Post a run here</a>
     <h2>Next runs here</h2>${soonRuns.length ? gameList(soonRuns) : `<p class="mu">Nothing posted. Post one and your crew will see it.</p>`}
     <h2>👑 King of the Court</h2>${board.length ? `<div class="list">${board.map((k, i) => `<a href="#/u/${esc(k.u.handle)}"><span class="row" style="gap:10px;flex-wrap:nowrap"><b style="width:18px">${i + 1}</b>${avatar(k.u, 34)}<span><b>${esc(k.u.name)}</b><br><span class="mu">${k.n} highlight${k.n === 1 ? '' : 's'} · 🔥 ${k.f}</span></span></span></a>`).join('')}</div>` : `<p class="mu">No crown yet. Claim your plays from a game filmed here to get on the board.</p>`}
     ${regulars.length ? `<h2>Regulars</h2><div class="row">${regulars.map(r => `<a href="#/u/${esc(r.u.handle)}" title="${esc(r.u.name)}">${avatar(r.u, 40)}</a>`).join('')}</div>` : ''}
     <div id="cdr"></div><h2>Best plays here</h2>${hs.length ? `<div class="tiles">${[...hs].sort((a, b) => (b.fire || 0) - (a.fire || 0)).slice(0, 12).map(h => `<a class="tile" href="#/g/${h.game_id}"><img src="${esc(storage.url(h.poster))}" alt="" loading="lazy"><span class="tlab">🔥 ${h.fire || 0}</span></a>`).join('')}</div>` : `<p class="mu">No highlights from this court yet.</p>`}
     ${past.length ? `<h2>Past games</h2>${gameList(past.slice(0, 10))}` : ''}`;
   potw(V.querySelector('#cpotw'), place); courtDrills(V.querySelector('#cdr'), place).catch(() => {});
+  V.querySelector('#cpin').onclick = () => ME ? pinSheet(place, ct, () => courtPage(place)) : go('#/login?mode=up&next=' + encodeURIComponent(courtUrl(place)));
+  V.querySelectorAll('[data-unpin]').forEach(b => b.onclick = async () => { b.disabled = true; await courts.unpin(b.dataset.unpin).catch(() => {}); courtPage(place); });
+}
+// Who's pinned at a court: playing or training now, and later today.
+const hhmm = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+function pinList(pins) {
+  if (!pins.length) return `<p class="mu" style="margin:0 0 6px">Nobody pinned here yet. Pin when you're playing or training so people can come run.</p>`;
+  const nowT = Date.now(), here = pins.filter(p => new Date(p.starts_at) <= nowT), later = pins.filter(p => new Date(p.starts_at) > nowT);
+  const row = p => `<div class="pinr">${p.user ? `<a href="#/u/${esc(p.user.handle)}">${avatar(p.user, 36)}</a>` : ''}<span><b>${esc(p.user ? p.user.name : 'Someone')}</b> <span class="mu">${p.kind === 'train' ? 'training' : 'playing'} ${hhmm(p.starts_at)} to ${hhmm(p.ends_at)}</span>${p.note ? `<br><span class="mu">${esc(p.note)}</span>` : ''}</span>${ME && p.user_id === ME.id ? `<button class="lnkb" data-unpin="${p.id}" type="button">Remove</button>` : ''}</div>`;
+  return `${here.length ? `<h2 style="margin-top:6px"><span class="lvdot"></span> Here now · ${here.length}</h2><div class="list pins">${here.map(row).join('')}</div>` : ''}${later.length ? `<h2>Coming later</h2><div class="list pins">${later.map(row).join('')}</div>` : ''}`;
+}
+// "I'm playing here 5 to 6": pick playing or training, when, and an optional note.
+function pinSheet(place, ct, done) {
+  const sh = document.createElement('div'); sh.className = 'jsh';
+  const d0 = new Date(); d0.setMinutes(Math.ceil(d0.getMinutes() / 15) * 15, 0, 0); const loc = t => { const z = new Date(t.getTime() - t.getTimezoneOffset() * 6e4); return z.toISOString().slice(0, 16); };
+  sh.innerHTML = `<div class="jsh-c pinsh"><b>Pin me at ${esc(place)}</b>
+    <div class="seg" role="group" aria-label="What"><button type="button" class="on" data-k="play">Playing</button><button type="button" data-k="train">Training</button></div>
+    <div class="seg" role="group" aria-label="When"><button type="button" class="on" data-w="1">Now, 1 hour</button><button type="button" data-w="2">Now, 2 hours</button><button type="button" data-w="later">Later</button></div>
+    <div class="pin-t" hidden><label>From <input type="datetime-local" id="pfrom" value="${loc(new Date(d0.getTime() + 3600e3))}"></label><label>To <input type="datetime-local" id="pto" value="${loc(new Date(d0.getTime() + 7200e3))}"></label></div>
+    <label class="pin-n">Note (optional)<input id="pnote" maxlength="120" placeholder="Running 5s, need 2 more"></label>
+    <button class="btn w" data-go type="button">Pin it</button><button class="btn g w" data-c type="button">Cancel</button><p class="mu pin-m" style="font-size:13px;margin:0"></p></div>`;
+  document.body.append(sh); let kind = 'play', when = '1';
+  sh.addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b) { if (e.target === sh) sh.remove(); return; }
+    if (b.dataset.k) { kind = b.dataset.k; sh.querySelectorAll('[data-k]').forEach(x => x.classList.toggle('on', x === b)); return; }
+    if (b.dataset.w) { when = b.dataset.w; sh.querySelectorAll('[data-w]').forEach(x => x.classList.toggle('on', x === b)); sh.querySelector('.pin-t').hidden = when !== 'later'; return; }
+    if (b.dataset.c !== undefined) return sh.remove();
+    if (b.dataset.go !== undefined) {
+      const m = sh.querySelector('.pin-m'); let st = new Date(), en;
+      if (when === 'later') { st = new Date(sh.querySelector('#pfrom').value); en = new Date(sh.querySelector('#pto').value); } else en = new Date(st.getTime() + (+when) * 3600e3);
+      if (!(en > st) || en - st > 12 * 3600e3) { m.textContent = 'Pick an end time after the start, within 12 hours.'; return; }
+      if (en < Date.now()) { m.textContent = 'That time already passed.'; return; }
+      b.disabled = true; b.textContent = 'Pinning…';
+      try {
+        let c = ct || await courts.byName(place);
+        if (!c) { const sp = when === 'later' ? null : await spotHere(6000).catch(() => null); c = await courts.add({ name: place.slice(0, 80), ...(sp ? { lat: sp.lat, lng: sp.lng } : {}) }); }
+        await courts.pin({ court_id: c.id, kind, starts_at: st.toISOString(), ends_at: en.toISOString(), note: sh.querySelector('#pnote').value.trim().slice(0, 120) || null });
+        track('court_pin', { kind, later: when === 'later' }); sh.remove(); toast("Pinned. People checking this court will see you."); done && done();
+      } catch (err) { b.disabled = false; b.textContent = 'Pin it'; m.textContent = 'Could not pin: ' + (err.message || err); }
+    }
+  });
+}
+// Find a court: every court the community added, nearest first once we know where you are, with who's pinned there.
+const kmBetween = (a, b) => { const r = Math.PI / 180, dLa = (b.lat - a.lat) * r, dLo = (b.lng - a.lng) * r, h = Math.sin(dLa / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLo / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)); };
+let FIND_LL = null;
+async function findCourts() {
+  const [cs, pins] = await Promise.all([courts.list().catch(() => []), courts.pins().catch(() => [])]);
+  const byCourt = {}; for (const p of pins) (byCourt[p.court_id] = byCourt[p.court_id] || []).push(p);
+  const nowT = Date.now(), here = id => (byCourt[id] || []).filter(p => new Date(p.starts_at) <= nowT).length, later = id => (byCourt[id] || []).filter(p => new Date(p.starts_at) > nowT).length;
+  const mi = km => km < 0.2 ? 'right here' : `${(km * 0.621).toFixed(km < 16 ? 1 : 0)} mi`;
+  const list = cs.map(c => ({ ...c, km: FIND_LL && c.lat != null ? kmBetween(FIND_LL, c) : null })).sort((a, b) => (here(b.id) - here(a.id)) || ((a.km ?? 1e9) - (b.km ?? 1e9)) || ((later(b.id)) - later(a.id)));
+  const embed = FIND_LL ? `https://maps.google.com/maps?q=basketball%20court&ll=${FIND_LL.lat},${FIND_LL.lng}&z=13&output=embed` : '';
+  V.innerHTML = `<h1>Find a court</h1><p class="mu" style="margin-top:-6px">Courts the Jamoja community added. Pin where you're playing so people can come run.</p>
+    <div class="row" style="gap:8px;margin:12px 0"><button class="btn" id="fcloc" type="button" style="flex:1">${ic('pin')} ${FIND_LL ? 'Update my location' : 'Courts near me'}</button><button class="btn g" id="fcadd" type="button" style="flex:1">+ Add a court</button></div>
+    ${embed ? `<div class="cmap"><iframe src="${esc(embed)}" title="Basketball courts near you on Google Maps" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe></div><p class="mu" style="font-size:13px;margin:6px 0 0">Google Maps shows courts near you. Add one Jamoja doesn't have yet so people can pin it.</p>` : ''}
+    <div class="list fcl-l" style="margin-top:12px">${list.length ? list.map(c => `<a class="fcr" href="${courtUrl(c.name)}"><span><b>${esc(c.name)}</b><span class="mu">${c.km != null ? mi(c.km) + ' · ' : ''}${here(c.id) ? `<span class="lvdot"></span> ${here(c.id)} here now` : later(c.id) ? `${later(c.id)} coming later` : 'No one pinned yet'}</span></span><span class="mu">›</span></a>`).join('') : '<p class="mu">No courts yet. Add the one you play at.</p>'}</div>`;
+  V.querySelector('#fcloc').onclick = async e => { const b = e.currentTarget; b.disabled = true; b.textContent = 'Finding you…'; const sp = await spotHere(9000).catch(() => null); if (!sp) { b.disabled = false; b.textContent = 'Courts near me'; return toast('Allow location for Jamoja to sort courts by distance.'); } FIND_LL = { lat: sp.lat, lng: sp.lng }; FIND_LL.place = sp.place; findCourts(); };
+  V.querySelector('#fcadd').onclick = () => ME ? addCourtSheet() : go('#/login?mode=up&next=' + encodeURIComponent('#/courts'));
+}
+function addCourtSheet() {
+  const sh = document.createElement('div'); sh.className = 'jsh';
+  sh.innerHTML = `<div class="jsh-c pinsh"><b>Add a court</b><label class="pin-n">Court name<input id="acn" maxlength="80" placeholder="Pan Pacific Park" value="${esc(FIND_LL && FIND_LL.place ? FIND_LL.place : '')}"></label>
+    <label class="pin-n">Address or area (optional)<input id="aca" maxlength="160" placeholder="7600 Beverly Blvd, Los Angeles"></label>
+    <label class="pin-c"><input type="checkbox" id="achere" checked> I'm at the court now (use my location)</label>
+    <button class="btn w" data-go type="button">Add court</button><button class="btn g w" data-c type="button">Cancel</button><p class="mu pin-m" style="font-size:13px;margin:0"></p></div>`;
+  document.body.append(sh);
+  sh.addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b) { if (e.target === sh) sh.remove(); return; }
+    if (b.dataset.c !== undefined) return sh.remove();
+    if (b.dataset.go !== undefined) {
+      const m = sh.querySelector('.pin-m'), name = sh.querySelector('#acn').value.trim(), address = sh.querySelector('#aca').value.trim() || null;
+      if (name.length < 2) { m.textContent = 'Give the court a name.'; return; }
+      b.disabled = true; b.textContent = 'Adding…';
+      try {
+        if (await courts.byName(name)) { sh.remove(); return go(courtUrl(name)); }
+        const sp = sh.querySelector('#achere').checked ? (FIND_LL && FIND_LL.lat != null ? FIND_LL : await spotHere(9000).catch(() => null)) : null;
+        await courts.add({ name: name.slice(0, 80), address, ...(sp ? { lat: sp.lat, lng: sp.lng } : {}) });
+        track('court_add', { ll: !!sp }); sh.remove(); toast('Court added.'); go(courtUrl(name));
+      } catch (err) { b.disabled = false; b.textContent = 'Add court'; m.textContent = 'Could not add: ' + (err.message || err); }
+    }
+  });
 }
 // "I got next": the line for the next game on this court.
 async function nextBox(g, own) {
@@ -2232,7 +2323,7 @@ async function runAutoSpots(hs, btn, done, g) {
   if (busy) return; busy = true; R.keepAwake(true); btn.disabled = true; const t0 = Date.now();
   const say = t => { btn.textContent = t; };
   try {
-    const S = await import('./spot.js?v=20261219b');
+    const S = await import('./spot.js?v=20261219c');
     const shots = hs.filter(h => SHOTS.has(h.play_type || 'Bucket') && h.play_type !== 'Miss');
     const todo = shots.filter(h => h.shot_x == null);
     say('Opening clips…');
@@ -2258,7 +2349,7 @@ async function runAutoSpots(hs, btn, done, g) {
 }
 // Exact shot spots: tap the 4 paint corners on a frame, once per game (same camera). Every shot with a known shooter is remapped.
 async function calibrateCourt(g, hs, done) {
-  const S = await import('./spot.js?v=20261219b');
+  const S = await import('./spot.js?v=20261219c');
   const clip = hs.find(h => h.path); if (!clip) return toast('No clip to calibrate on.');
   const el = document.createElement('div'); el.className = 'rv'; document.body.append(el); document.documentElement.style.overflow = 'hidden';
   const names = ['Baseline, left corner of the paint', 'Baseline, right corner of the paint', 'Free throw line, right end', 'Free throw line, left end'];
