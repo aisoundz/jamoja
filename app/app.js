@@ -1320,7 +1320,7 @@ function startDrill(d, o = {}) {
 }
 
 // Challenge links: a post or a group chat message opens the drill with your score to beat.
-// "Who's next?": name a friend after any result and the card, Reel and link call them out ("@nitty, your turn").
+// "Who's next?": name a friend after any result and the card, Reel and link call them out ("FAIZI, YOUR TURN").
 let NEXT_UP = '';
 const callee = () => NEXT_UP.replace(/@/g, '').replace(/[^\p{L}\p{N} ._'-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 24);
 const nextField = () => `<label class="nxt"><span>Who's next?</span><input data-nxt maxlength="31" placeholder="Friend's name" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(NEXT_UP)}"></label>`;
