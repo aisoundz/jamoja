@@ -1,7 +1,7 @@
-import * as E from './engine.js?v=20261219h';
-import * as R from './rec.js?v=20261219h';
-import { channel, rooms, battles, drills, auth, profiles, games, players, highlights, fires, posts, postFires, follows, comments, profileViews, notes, pushSubs, dms, blocks, rsvps, courts, live, nextUp, events, stories, ratings, storage, mode, ready } from './db.js?v=20261219h';
-import { PRO_LINK } from './config.js?v=20261219h';
+import * as E from './engine.js?v=20261219i';
+import * as R from './rec.js?v=20261219i';
+import { channel, rooms, battles, drills, auth, profiles, games, players, highlights, fires, posts, postFires, follows, comments, profileViews, notes, pushSubs, dms, blocks, rsvps, courts, live, nextUp, events, stories, ratings, storage, mode, ready } from './db.js?v=20261219i';
+import { PRO_LINK } from './config.js?v=20261219i';
 const LEVELS = ['Recreation', 'High school', 'College', 'Pro'];
 const LV = { Recreation: 'REC', 'High school': 'HS', College: 'COLLEGE', Pro: 'PRO' };
 const lvBadge = p => p && p.level ? `<span class="lv">${LV[p.level]}</span>` : '';
@@ -26,7 +26,7 @@ async function toJpeg(file, max = 1440) {
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
   return new Promise(r => c.toBlob(b => b.arrayBuffer().then(a => r(new Uint8Array(a))), 'image/jpeg', 0.85));
 }
-const APP_V = '20261219h';
+const APP_V = '20261219i';
 // Moving from biz.higherthan7.com/jamoja to jamoja.io: the old address hands over this phone's Jamoja settings
 // (levels, program, rim spots, goals) in ?carry=. Logins don't move: people sign in once more.
 try { const cq = new URLSearchParams(location.search).get('carry'); if (cq) { const o = JSON.parse(decodeURIComponent(escape(atob(cq)))); for (const k in o) if (/^jm\./.test(k) && typeof o[k] === 'string' && localStorage.getItem(k) == null) localStorage.setItem(k, o[k]); history.replaceState(null, '', location.pathname + location.hash); } } catch (e) { /* nothing to carry */ }
@@ -1322,21 +1322,21 @@ function startDrill(d, o = {}) {
 // Challenge links: a post or a group chat message opens the drill with your score to beat.
 // "Who's next?": name a friend after any result and the card, Reel and link call them out ("@nitty, your turn").
 let NEXT_UP = '';
-const callee = () => NEXT_UP.replace(/^@+/, '').replace(/[^\w.]/g, '').slice(0, 30);
-const nextField = () => `<label class="nxt"><span>Who's next?</span><input data-nxt maxlength="31" placeholder="@friend" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(NEXT_UP)}"></label>`;
+const callee = () => NEXT_UP.replace(/@/g, '').replace(/[^\p{L}\p{N} ._'-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 24);
+const nextField = () => `<label class="nxt"><span>Who's next?</span><input data-nxt maxlength="31" placeholder="Friend's name" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(NEXT_UP)}"></label>`;
 document.addEventListener('input', e => { if (e.target.matches && e.target.matches('[data-nxt]')) NEXT_UP = e.target.value; });
 const chalUrl = (d, makes, att) => shareBase() + `#/c/${d.id}?by=${encodeURIComponent(MYP ? MYP.handle : '')}&s=${makes}${d.kind === 'shots' ? '&a=' + att : ''}${callee() ? '&to=' + encodeURIComponent(callee()) : ''}`;
-const chalText = (d, makes, att) => `${callee() ? `@${callee()} your turn. ` : ''}${d.name}: ${d.kind === 'shots' ? `${makes}/${att}` : makes + ' makes in ' + drillLen(d)}. Beat me on Jamoja.`;
+const chalText = (d, makes, att) => `${callee() ? `${callee()}, your turn. ` : ''}${d.name}: ${d.kind === 'shots' ? `${makes}/${att}` : makes + ' makes in ' + drillLen(d)}. Beat me on Jamoja.`;
 async function shareChallenge(d, makes, att) {
   const url = chalUrl(d, makes, att), txt = chalText(d, makes, att); track('challenge_link', { d: d.id });
   try { if (navigator.share) await navigator.share({ title: 'Beat my score', text: txt, url }); else { await navigator.clipboard.writeText(txt + ' ' + url); toast('Challenge link copied. Paste it in your post or the group chat.'); } } catch (e) { /* cancelled */ }
 }
 async function challengePage(id) {
   const d = DRILLS.find(x => x.id === id); if (!d) return go('#/drills');
-  const q = qs(), by = q.get('by'), to = (q.get('to') || '').replace(/[^\w.]/g, '').slice(0, 30), s = Math.max(0, +q.get('s') || 0), a = Math.max(0, +q.get('a') || 0) || d.n || 0;
+  const q = qs(), by = q.get('by'), to = (q.get('to') || '').replace(/[^\p{L}\p{N} ._'-]/gu, '').trim().slice(0, 24), s = Math.max(0, +q.get('s') || 0), a = Math.max(0, +q.get('a') || 0) || d.n || 0;
   const [p, rows] = await Promise.all([by ? profiles.byHandle(by).catch(() => null) : null, boardRows(d.id, weekStart())]);
   const mine = !!(ME && p && p.id === ME.id), back = () => challengePage(id);
-  V.innerHTML = `<div class="card chal"><span class="eyebrow">🏀 CHALLENGE</span>${p ? `<a class="chal-who" href="#/u/${esc(p.handle)}">${avatar(p, 52)}<span><b>${esc(p.name)}</b><span class="mu">${to ? `@${esc(p.handle)} called out @${esc(to)}. Your turn.` : `@${esc(p.handle)} says beat this`}</span></span></a>` : ''}
+  V.innerHTML = `<div class="card chal"><span class="eyebrow">🏀 CHALLENGE</span>${p ? `<a class="chal-who" href="#/u/${esc(p.handle)}">${avatar(p, 52)}<span><b>${esc(p.name)}</b><span class="mu">${to ? `${esc(p.name.split(' ')[0])} called out ${esc(to)}. Your turn.` : `@${esc(p.handle)} says beat this`}</span></span></a>` : ''}
     <div class="chal-s"><span>${esc(d.name)}</span><b>${d.kind === 'shots' ? `${s}/${a}` : s}</b><span class="mu">${d.kind === 'shots' ? pctOf(s, a) + '% · ' : 'makes · '}${drillLen(d)}</span></div>
     <p class="dr-how">${esc(d.how)}</p>
     ${mine ? `<p class="mu">This is your challenge link. Post it and see who beats you.</p><button class="btn w" data-cs>Share it again</button>` : `<button class="btn w" data-go>${ME ? `Beat ${s}` : 'Join free and beat it'}</button>`}
@@ -1435,7 +1435,7 @@ async function scoreCanvas(d, makes, att, o = {}) { // o.video: transparent midd
   x.fillStyle = '#fff'; T(d.kind === 'shots' ? `${makes}/${att}` : String(makes), o.video ? 200 : 280, top + (o.video ? 185 : 260), 600);
   x.fillStyle = '#d6d6db'; T(d.kind === 'shots' ? `${pctOf(makes, att)}% SHOOTING` : `MAKES IN ${drillLen(d).toUpperCase()}`, 46, top + (o.video ? 250 : 340), 620);
   if (o.verified) { x.fillStyle = '#9a9aa3'; T('COUNTED BY THE CAMERA', 32, top + (o.video ? 296 : 395), 620); }
-  x.fillStyle = '#ff5a1f'; x.beginPath(); x.roundRect ? x.roundRect(W / 2 - 260, H - 150, 520, 76, 38) : x.rect(W / 2 - 260, H - 150, 520, 76); x.fill(); x.fillStyle = '#0a0a0b'; T(callee() ? `@${callee().toUpperCase()}, YOUR TURN` : 'BEAT ME ON JAMOJA', 48, H - 96, 460);
+  x.fillStyle = '#ff5a1f'; x.beginPath(); x.roundRect ? x.roundRect(W / 2 - 260, H - 150, 520, 76, 38) : x.rect(W / 2 - 260, H - 150, 520, 76); x.fill(); x.fillStyle = '#0a0a0b'; T(callee() ? `${callee().toUpperCase()}, YOUR TURN` : 'BEAT ME ON JAMOJA', 48, H - 96, 460);
   if (MYP) { x.fillStyle = '#fff'; T('@' + MYP.handle.toUpperCase(), 40, H - 176, 620); }
   return c;
 }
@@ -2385,7 +2385,7 @@ async function runAutoSpots(hs, btn, done, g) {
   if (busy) return; busy = true; R.keepAwake(true); btn.disabled = true; const t0 = Date.now();
   const say = t => { btn.textContent = t; };
   try {
-    const S = await import('./spot.js?v=20261219h');
+    const S = await import('./spot.js?v=20261219i');
     const shots = hs.filter(h => SHOTS.has(h.play_type || 'Bucket') && h.play_type !== 'Miss');
     const todo = shots.filter(h => h.shot_x == null);
     say('Opening clips…');
@@ -2411,7 +2411,7 @@ async function runAutoSpots(hs, btn, done, g) {
 }
 // Exact shot spots: tap the 4 paint corners on a frame, once per game (same camera). Every shot with a known shooter is remapped.
 async function calibrateCourt(g, hs, done) {
-  const S = await import('./spot.js?v=20261219h');
+  const S = await import('./spot.js?v=20261219i');
   const clip = hs.find(h => h.path); if (!clip) return toast('No clip to calibrate on.');
   const el = document.createElement('div'); el.className = 'rv'; document.body.append(el); document.documentElement.style.overflow = 'hidden';
   const names = ['Baseline, left corner of the paint', 'Baseline, right corner of the paint', 'Free throw line, right end', 'Free throw line, left end'];
