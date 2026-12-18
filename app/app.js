@@ -1,7 +1,7 @@
-import * as E from './engine.js?v=20261218c';
-import * as R from './rec.js?v=20261218c';
-import { channel, rooms, battles, drills, auth, profiles, games, players, highlights, fires, posts, postFires, follows, comments, profileViews, notes, pushSubs, dms, blocks, rsvps, live, nextUp, events, stories, ratings, storage, mode, ready } from './db.js?v=20261218c';
-import { PRO_LINK } from './config.js?v=20261218c';
+import * as E from './engine.js?v=20261219a';
+import * as R from './rec.js?v=20261219a';
+import { channel, rooms, battles, drills, auth, profiles, games, players, highlights, fires, posts, postFires, follows, comments, profileViews, notes, pushSubs, dms, blocks, rsvps, live, nextUp, events, stories, ratings, storage, mode, ready } from './db.js?v=20261219a';
+import { PRO_LINK } from './config.js?v=20261219a';
 const LEVELS = ['Recreation', 'High school', 'College', 'Pro'];
 const LV = { Recreation: 'REC', 'High school': 'HS', College: 'COLLEGE', Pro: 'PRO' };
 const lvBadge = p => p && p.level ? `<span class="lv">${LV[p.level]}</span>` : '';
@@ -26,7 +26,7 @@ async function toJpeg(file, max = 1440) {
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
   return new Promise(r => c.toBlob(b => b.arrayBuffer().then(a => r(new Uint8Array(a))), 'image/jpeg', 0.85));
 }
-const APP_V = '20261218c';
+const APP_V = '20261219a';
 // Moving from biz.higherthan7.com/jamoja to jamoja.io: the old address hands over this phone's Jamoja settings
 // (levels, program, rim spots, goals) in ?carry=. Logins don't move: people sign in once more.
 try { const cq = new URLSearchParams(location.search).get('carry'); if (cq) { const o = JSON.parse(decodeURIComponent(escape(atob(cq)))); for (const k in o) if (/^jm\./.test(k) && typeof o[k] === 'string' && localStorage.getItem(k) == null) localStorage.setItem(k, o[k]); history.replaceState(null, '', location.pathname + location.hash); } } catch (e) { /* nothing to carry */ }
@@ -2215,7 +2215,7 @@ async function runAutoSpots(hs, btn, done, g) {
   if (busy) return; busy = true; R.keepAwake(true); btn.disabled = true; const t0 = Date.now();
   const say = t => { btn.textContent = t; };
   try {
-    const S = await import('./spot.js?v=20261218c');
+    const S = await import('./spot.js?v=20261219a');
     const shots = hs.filter(h => SHOTS.has(h.play_type || 'Bucket') && h.play_type !== 'Miss');
     const todo = shots.filter(h => h.shot_x == null);
     say('Opening clips…');
@@ -2241,7 +2241,7 @@ async function runAutoSpots(hs, btn, done, g) {
 }
 // Exact shot spots: tap the 4 paint corners on a frame, once per game (same camera). Every shot with a known shooter is remapped.
 async function calibrateCourt(g, hs, done) {
-  const S = await import('./spot.js?v=20261218c');
+  const S = await import('./spot.js?v=20261219a');
   const clip = hs.find(h => h.path); if (!clip) return toast('No clip to calibrate on.');
   const el = document.createElement('div'); el.className = 'rv'; document.body.append(el); document.documentElement.style.overflow = 'hidden';
   const names = ['Baseline, left corner of the paint', 'Baseline, right corner of the paint', 'Free throw line, right end', 'Free throw line, left end'];
@@ -2428,7 +2428,7 @@ function judgeShots(rec, tx, ty, RS) {
   // Every moment the ball is at the rim, grouped into shots (bounces on the rim stay one shot).
   const cl = []; for (const p2 of pts) { if (!(Math.abs(p2[1]) < 1.4 && p2[2] > -1.2 && p2[2] < 0.7)) continue; const last = cl[cl.length - 1]; if (last && p2[0] - last[last.length - 1][0] < 0.8) last.push(p2); else cl.push([p2]); }
   const med = a2 => { const b2 = a2.slice().sort((x, y) => x - y), n2 = b2.length; return !n2 ? 0 : n2 % 2 ? b2[n2 >> 1] : (b2[n2 / 2 - 1] + b2[n2 / 2]) / 2; };
-  const shots = [];
+  const shots = [], cand = [];
   for (const c of cl) {
     const a0 = c[0][0], b0 = c[c.length - 1][0];
     const ballA = near.length ? near[near.length >> 1] : 60; if (med(c.map(q2 => q2[3])) > ballA * 2.5) continue; // the blob at the rim is far too big: a player right in front of the camera, not a shot
@@ -2437,8 +2437,19 @@ function judgeShots(rec, tx, ty, RS) {
     let k0 = T.findIndex(t => t >= a0 - 0.3); if (k0 < 0) k0 = T.length;
     const base = med(NV.slice(Math.max(0, k0 - 60), k0)), seg = []; for (let i = k0; i < T.length && T[i] <= b0 + 1; i++) seg.push(Math.max(0, NV[i] - base));
     let s5 = seg.length < 4 ? seg.reduce((x, y) => x + y, 0) : 0; for (let i = 0; i + 4 <= seg.length; i++) s5 = Math.max(s5, seg[i] + seg[i + 1] + seg[i + 2] + seg[i + 3]);
-    const made = (s5 >= 62 && bx < 0.5) || (s5 >= 95 && bx < 0.9);
-    shots.push({ t: +a0.toFixed(1), made });
+    cand.push({ t: +a0.toFixed(1), s5, bx });
+  }
+  // Net-motion bar for a make. A rim far from the camera (small R) moves fewer, blurrier pixels, so a fixed bar tuned on close
+  // rims called every far make a miss. With enough shots, split this video's own shots into two groups (makes shake the net,
+  // misses barely do) and use the gap between them, never above the old close-rim bar.
+  const far = R < 40; // far rim: small in the frame. Close rims keep the bar and the ball-below check tuned on them.
+  const sv = cand.map(c => c.s5).sort((a, b) => a - b); let thr = 62;
+  if (far && sv.length >= 5) { let best = -1, cut = 62; for (let i = 1; i < sv.length; i++) { const lo = sv.slice(0, i), hi = sv.slice(i), m = a => a.reduce((x, y) => x + y, 0) / a.length, v = lo.length * hi.length * (m(hi) - m(lo)) ** 2; if (v > best && sv[i] - sv[i - 1] > 0) { best = v; cut = (sv[i - 1] + sv[i]) / 2; } } thr = Math.max(22, Math.min(62, cut)); }
+  // Far rim: the ball-below-the-rim check locks onto the player instead of the ball, so it is skipped there.
+  for (const c of cand) {
+    const made = far ? c.s5 >= thr : (c.s5 >= thr && c.bx < 0.5) || (c.s5 >= Math.max(95, thr * 1.5) && c.bx < 0.9);
+    if (window.JM_TEST) (window.JM_TEST.dbg = window.JM_TEST.dbg || []).push({ t: c.t, s5: Math.round(c.s5), bx: +c.bx.toFixed(2), R: +R.toFixed(1), thr: Math.round(thr), made });
+    shots.push({ t: c.t, made });
   }
   return shots;
 }
