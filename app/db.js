@@ -2,7 +2,7 @@
 //  live  : Supabase (when config.js has a URL and key)
 //  local : everything saved on this phone in IndexedDB (no database connected yet)
 //  mock  : in memory, for automated tests (?mock=1)
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=20261219e';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=20261219f';
 
 const MOCK = new URLSearchParams(location.search).has('mock');
 const configured = !!(SUPABASE_URL && SUPABASE_KEY);
@@ -491,6 +491,10 @@ export const courts = {
   async pin(row) {
     if (sb) return chk(await sb.from('court_pins').insert(row).select().single());
     M.pins = M.pins || {}; const r = { id: uid(), created_at: now(), user_id: M.session.id, ...row }; M.pins[r.id] = r; await save(); return r;
+  },
+  async near(lat, lng) { // every mapped basketball court near a point, cached on the server (see the courts-near function)
+    if (!sb) return [];
+    const { data, error } = await sb.functions.invoke('courts-near', { body: { lat, lng } }); if (error) throw error; return (data && data.courts) || [];
   },
   async unpin(id) { if (sb) { chk(await sb.from('court_pins').delete().eq('id', id)); return; } if (M.pins) delete M.pins[id]; await save(); },
 };
