@@ -1,7 +1,7 @@
-import * as E from './engine.js?v=20261219f';
-import * as R from './rec.js?v=20261219f';
-import { channel, rooms, battles, drills, auth, profiles, games, players, highlights, fires, posts, postFires, follows, comments, profileViews, notes, pushSubs, dms, blocks, rsvps, courts, live, nextUp, events, stories, ratings, storage, mode, ready } from './db.js?v=20261219f';
-import { PRO_LINK } from './config.js?v=20261219f';
+import * as E from './engine.js?v=20261219g';
+import * as R from './rec.js?v=20261219g';
+import { channel, rooms, battles, drills, auth, profiles, games, players, highlights, fires, posts, postFires, follows, comments, profileViews, notes, pushSubs, dms, blocks, rsvps, courts, live, nextUp, events, stories, ratings, storage, mode, ready } from './db.js?v=20261219g';
+import { PRO_LINK } from './config.js?v=20261219g';
 const LEVELS = ['Recreation', 'High school', 'College', 'Pro'];
 const LV = { Recreation: 'REC', 'High school': 'HS', College: 'COLLEGE', Pro: 'PRO' };
 const lvBadge = p => p && p.level ? `<span class="lv">${LV[p.level]}</span>` : '';
@@ -26,7 +26,7 @@ async function toJpeg(file, max = 1440) {
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
   return new Promise(r => c.toBlob(b => b.arrayBuffer().then(a => r(new Uint8Array(a))), 'image/jpeg', 0.85));
 }
-const APP_V = '20261219f';
+const APP_V = '20261219g';
 // Moving from biz.higherthan7.com/jamoja to jamoja.io: the old address hands over this phone's Jamoja settings
 // (levels, program, rim spots, goals) in ?carry=. Logins don't move: people sign in once more.
 try { const cq = new URLSearchParams(location.search).get('carry'); if (cq) { const o = JSON.parse(decodeURIComponent(escape(atob(cq)))); for (const k in o) if (/^jm\./.test(k) && typeof o[k] === 'string' && localStorage.getItem(k) == null) localStorage.setItem(k, o[k]); history.replaceState(null, '', location.pathname + location.hash); } } catch (e) { /* nothing to carry */ }
@@ -1080,23 +1080,47 @@ async function osmCourts(ll) {
   const list = (await Promise.race([courts.near(ll.lat, ll.lng), new Promise((_, no) => setTimeout(() => no(new Error('slow')), 45000))])).map(c => ({ name: c.name, lat: c.lat, lng: c.lng, n: c.n, indoor: c.indoor, osm: true }));
   OSM_CACHE = { ll, list }; try { if (list.length) localStorage.setItem(key, JSON.stringify({ at: Date.now(), list })); } catch (e) { /* full */ } return list;
 }
-// A small map picture for a card: the OpenStreetMap tile the court sits on, with a pin on the exact spot.
-function courtThumb(c) {
-  if (c.lat == null) return `<span class="cthumb ph">${ic('pin')}</span>`;
-  const z = 16, n = 2 ** z, x = (c.lng + 180) / 360 * n, lr = c.lat * Math.PI / 180, y = (1 - Math.log(Math.tan(lr) + 1 / Math.cos(lr)) / Math.PI) / 2 * n;
-  const X = x * 256 - 48, Y = y * 256 - 48, tx0 = Math.floor(X / 256), ty0 = Math.floor(Y / 256), imgs = []; // 2x2 tiles always cover the 96px window
-  for (const dx of [0, 1]) for (const dy of [0, 1]) imgs.push(`<img src="https://tile.openstreetmap.org/${z}/${(tx0 + dx + n) % n}/${ty0 + dy}.png" alt="" loading="lazy" style="left:${((tx0 + dx) * 256 - X).toFixed(0)}px;top:${((ty0 + dy) * 256 - Y).toFixed(0)}px">`);
-  return `<span class="cthumb">${imgs.join('')}<i>${ic('pin')}</i></span>`;
+// Court card art. Until a court has its own highlight, every court gets a drawn top-down court of its own:
+// hardwood if it's indoors, painted asphalt outside, colours and angle picked from its name so no two look alike.
+const hashStr = t => { let h = 2166136261; for (const ch of String(t)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+function courtArt(c) {
+  const h = hashStr(c.name + (c.lat || '')), pick = (a, k) => a[(h >>> k) % a.length];
+  const indoor = !!c.indoor, paint = pick(['#2f6fd6', '#2e9d63', '#c8432f', '#6b4bc7', '#ff5a1f', '#1f9aa8', '#d4a21f'], 3);
+  const surf = indoor ? pick(['#c98a4b', '#b97a3e', '#d39a5c'], 7) : pick(['#2a2e35', '#33373f', '#3a3f48', '#283a4a'], 7);
+  const field = indoor ? surf : pick(['#4a5568', '#3f6b4f', '#5b4a6b', '#6b4a3f', '#3f5a6b'], 11), line = indoor ? 'rgba(255,255,255,.85)' : 'rgba(255,255,255,.75)';
+  const rot = pick([0, 90, 180, 270], 13), many = Math.min(c.n || 1, 4);
+  const court = (x, y, w, hh) => { const kw = w * 0.36, kh = hh * 0.42, cx = x + w / 2; return `<rect x="${x}" y="${y}" width="${w}" height="${hh}" fill="${field}" stroke="${line}" stroke-width="1.2"/>
+    <rect x="${cx - kw / 2}" y="${y}" width="${kw}" height="${kh}" fill="${paint}" stroke="${line}" stroke-width="1"/>
+    <circle cx="${cx}" cy="${y + kh}" r="${kw / 2}" fill="none" stroke="${line}" stroke-width="1"/>
+    <path d="M${x + w * 0.08} ${y} V${y + hh * 0.18} A${w * 0.42} ${w * 0.42} 0 0 0 ${x + w * 0.92} ${y + hh * 0.18} V${y}" fill="none" stroke="${line}" stroke-width="1"/>
+    <path d="M${x} ${y + hh} A${kw / 2} ${kw / 2} 0 0 1 ${x + w} ${y + hh}" fill="none" stroke="none"/>
+    <circle cx="${cx}" cy="${y + hh}" r="${kw / 2}" fill="none" stroke="${line}" stroke-width="1"/>
+    <line x1="${cx - w * 0.13}" y1="${y + 3}" x2="${cx + w * 0.13}" y2="${y + 3}" stroke="#fff" stroke-width="1.6"/><circle cx="${cx}" cy="${y + 6.5}" r="2.6" fill="none" stroke="#ff5a1f" stroke-width="1.4"/>`; };
+  const tiles = many === 1 ? [[16, 10, 64, 76]] : many === 2 ? [[8, 14, 38, 68], [50, 14, 38, 68]] : many === 3 ? [[4, 16, 28, 64], [34, 16, 28, 64], [64, 16, 28, 64]] : [[8, 6, 38, 40], [50, 6, 38, 40], [8, 50, 38, 40], [50, 50, 38, 40]];
+  const grain = indoor ? Array.from({ length: 8 }, (_, k) => `<line x1="0" y1="${k * 12 + 6}" x2="96" y2="${k * 12 + 6}" stroke="rgba(0,0,0,.08)" stroke-width="1"/>`).join('') : `<circle cx="${20 + (h % 50)}" cy="${30 + (h % 40)}" r="26" fill="rgba(255,255,255,.03)"/>`;
+  const badge = indoor ? `<g transform="translate(74 74)"><rect width="18" height="18" rx="9" fill="rgba(10,10,11,.75)"/><path d="M4 10 L9 5 L14 10 M5.5 9.5 V14 H12.5 V9.5" fill="none" stroke="#fff" stroke-width="1.4"/></g>`
+    : `<g transform="translate(74 74)"><rect width="18" height="18" rx="9" fill="rgba(10,10,11,.75)"/><circle cx="9" cy="9" r="3" fill="#ffc83d"/><path d="M9 3v1.6M9 13.4V15M3 9h1.6M13.4 9H15M4.8 4.8l1.1 1.1M12.1 12.1l1.1 1.1M4.8 13.2l1.1-1.1M12.1 5.9l1.1-1.1" stroke="#ffc83d" stroke-width="1.2"/></g>`;
+  return `<svg class="cart" viewBox="0 0 96 96" aria-hidden="true"><rect width="96" height="96" fill="${surf}"/>${grain}<g transform="rotate(${rot} 48 48)">${tiles.map(t => court(...t)).join('')}</g>${badge}</svg>`;
+}
+function courtThumb(c, o = {}) {
+  const faces = (o.faces || []).slice(0, 3), live = !!o.live;
+  const pic = o.poster ? `<img class="cposter" src="${esc(o.poster)}" alt="" loading="lazy"><span class="cplay">${ic('play')}</span>` : courtArt(c);
+  return `<span class="cthumb ${live ? 'live' : ''}">${pic}${faces.length ? `<span class="cfaces">${faces.map(u => avatar(u, 26)).join('')}</span>` : ''}</span>`;
 }
 let FIND_LL = null, COURT_HINT = null;
 async function findCourts() {
   if (!FIND_LL && navigator.permissions) { try { const st = await navigator.permissions.query({ name: 'geolocation' }); if (st.state === 'granted') { const sp = await spotHere(8000).catch(() => null); if (sp) FIND_LL = { lat: sp.lat, lng: sp.lng, place: sp.place }; } } catch (e) { /* not supported */ } }
   const [cs, pins] = await Promise.all([courts.list().catch(() => []), courts.pins().catch(() => [])]);
   const byCourt = {}; for (const p of pins) (byCourt[p.court_id] = byCourt[p.court_id] || []).push(p);
+  const facesOf = c => c.id ? (byCourt[c.id] || []).map(p => p.user).filter(Boolean) : [];
+  // A court's best highlight becomes its cover (Jamoja courts only: that's where runs get filmed).
+  const posters = {}; await Promise.all(cs.slice(0, 30).map(async c => { const hs = await highlights.atCourt(c.name, 12).catch(() => []); const b = hs.filter(x => x.poster).sort((a, b2) => (b2.fire || 0) - (a.fire || 0) || (b2.views || 0) - (a.views || 0))[0]; if (b) posters[c.name] = b.poster; }));
+  await storage.prep([...Object.values(posters), ...pins.map(p => p.user && p.user.avatar)].filter(Boolean));
+  const posterOf = c => posters[c.name] ? storage.url(posters[c.name]) : null;
   const nowT = Date.now(), here = c => c.id ? (byCourt[c.id] || []).filter(p => new Date(p.starts_at) <= nowT).length : 0, later = c => c.id ? (byCourt[c.id] || []).filter(p => new Date(p.starts_at) > nowT).length : 0;
   if (!FIND_LL) {
     V.innerHTML = `<h1>Find a court</h1><button class="card fc-hero" id="fcloc" type="button"><span class="fc-hi">${ic('pin')}</span><b>Find courts near me</b><span class="mu">See every court around you, who's playing there now, and pin your run.</span><span class="btn">Use my location</span></button>
-      ${cs.length ? `<h2>Courts on Jamoja</h2><div class="fc-list">${cs.map(c => fcCard(c, here(c), later(c), null)).join('')}</div>` : ''}`;
+      ${cs.length ? `<h2>Courts on Jamoja</h2><div class="fc-list">${cs.map(c => fcCard(c, here(c), later(c), null, facesOf(c), posterOf(c))).join('')}</div>` : ''}`;
   } else {
     V.innerHTML = `<h1>Find a court</h1><p class="mu" style="margin-top:-6px">${FIND_LL.place ? 'Near ' + esc(FIND_LL.place.split(',').slice(-1)[0].trim()) : 'Near you'} · <a href="https://www.google.com/maps/search/basketball+court/@${FIND_LL.lat},${FIND_LL.lng},14z" target="_blank" rel="noopener">Open in Google Maps</a></p><div class="fc-list" id="fcl"><div class="card mu">Finding courts near you… this can take a few seconds the first time.</div></div>
       <button class="btn g w" id="fcadd" type="button" style="margin-top:14px">+ Add a court that's missing</button><p class="mu" style="font-size:11px;margin-top:8px">Court locations © OpenStreetMap contributors</p>`;
@@ -1105,18 +1129,18 @@ async function findCourts() {
     const all = [...mine]; for (const o of osm) if (!all.some(c => c.lat != null && kmBetween(c, o) < 0.15)) all.push(o);
     const withD = all.map(c => ({ c, km: c.lat != null ? kmBetween(FIND_LL, c) : null })).sort((a, b) => (here(b.c) - here(a.c)) || (later(b.c) - later(a.c)) || ((a.km ?? 1e9) - (b.km ?? 1e9))).slice(0, 40);
     const box = V.querySelector('#fcl'); if (!box) return;
-    box.innerHTML = withD.length ? withD.map(({ c, km }) => fcCard(c, here(c), later(c), km)).join('') : osmErr ? `<div class="card mu">The court map is busy right now. <button class="lnkb" id="fcre" type="button">Try again</button></div>` : `<div class="card mu">No courts mapped near you yet. Add the one you play at.</div>`;
+    box.innerHTML = withD.length ? withD.map(({ c, km }) => fcCard(c, here(c), later(c), km, facesOf(c), posterOf(c))).join('') : osmErr ? `<div class="card mu">The court map is busy right now. <button class="lnkb" id="fcre" type="button">Try again</button></div>` : `<div class="card mu">No courts mapped near you yet. Add the one you play at.</div>`;
     const re = V.querySelector('#fcre'); if (re) re.onclick = () => { OSM_CACHE = null; findCourts(); };
     V.querySelector('#fcadd').onclick = () => ME ? addCourtSheet() : go('#/login?mode=up&next=' + encodeURIComponent('#/courts'));
   }
   const loc = V.querySelector('#fcloc'); if (loc) loc.onclick = async () => { loc.disabled = true; loc.querySelector('.btn').textContent = 'Finding you…'; const sp = await spotHere(9000).catch(() => null); if (!sp) { loc.disabled = false; loc.querySelector('.btn').textContent = 'Use my location'; return toast('Allow location for Jamoja to find courts near you.'); } FIND_LL = { lat: sp.lat, lng: sp.lng, place: sp.place }; findCourts(); };
   V.querySelectorAll('[data-cn]').forEach(a => a.addEventListener('click', () => { COURT_HINT = { name: a.dataset.cn, lat: a.dataset.lat ? +a.dataset.lat : null, lng: a.dataset.lng ? +a.dataset.lng : null }; }));
 }
-function fcCard(c, nHere, nLater, km) {
+function fcCard(c, nHere, nLater, km, faces, poster) {
   const mi = km == null ? '' : km < 0.2 ? 'Right here' : `${(km * 0.621).toFixed(km < 16 ? 1 : 0)} mi`;
   const tag = nHere ? `<span class="fc-live"><span class="lvdot"></span>${nHere} here now</span>` : nLater ? `<span class="fc-soon">${nLater} coming later</span>` : '';
   const meta = [mi, c.n > 1 ? `${c.n} courts` : '', c.indoor ? 'Indoor' : ''].filter(Boolean).join(' · ');
-  return `<a class="fc-card" href="${courtUrl(c.name)}" data-cn="${esc(c.name)}" data-lat="${c.lat ?? ''}" data-lng="${c.lng ?? ''}">${courtThumb(c)}<span class="fc-b"><b>${esc(c.name)}</b>${meta ? `<span class="mu">${meta}</span>` : ''}${tag || `<span class="mu fc-none">No one pinned yet</span>`}</span><span class="fc-go">›</span></a>`;
+  return `<a class="fc-card" href="${courtUrl(c.name)}" data-cn="${esc(c.name)}" data-lat="${c.lat ?? ''}" data-lng="${c.lng ?? ''}">${courtThumb(c, { faces, poster, live: nHere > 0 })}<span class="fc-b"><b>${esc(c.name)}</b>${meta ? `<span class="mu">${meta}</span>` : ''}${tag || `<span class="mu fc-none">No one pinned yet</span>`}</span><span class="fc-go">›</span></a>`;
 }
 function addCourtSheet() {
   const sh = document.createElement('div'); sh.className = 'jsh';
@@ -2356,7 +2380,7 @@ async function runAutoSpots(hs, btn, done, g) {
   if (busy) return; busy = true; R.keepAwake(true); btn.disabled = true; const t0 = Date.now();
   const say = t => { btn.textContent = t; };
   try {
-    const S = await import('./spot.js?v=20261219f');
+    const S = await import('./spot.js?v=20261219g');
     const shots = hs.filter(h => SHOTS.has(h.play_type || 'Bucket') && h.play_type !== 'Miss');
     const todo = shots.filter(h => h.shot_x == null);
     say('Opening clips…');
@@ -2382,7 +2406,7 @@ async function runAutoSpots(hs, btn, done, g) {
 }
 // Exact shot spots: tap the 4 paint corners on a frame, once per game (same camera). Every shot with a known shooter is remapped.
 async function calibrateCourt(g, hs, done) {
-  const S = await import('./spot.js?v=20261219f');
+  const S = await import('./spot.js?v=20261219g');
   const clip = hs.find(h => h.path); if (!clip) return toast('No clip to calibrate on.');
   const el = document.createElement('div'); el.className = 'rv'; document.body.append(el); document.documentElement.style.overflow = 'hidden';
   const names = ['Baseline, left corner of the paint', 'Baseline, right corner of the paint', 'Free throw line, right end', 'Free throw line, left end'];
@@ -2557,7 +2581,7 @@ async function scanShots(url, rim, zoom, onProgress, host) {
   if (window.JM_TEST) window.JM_TEST.last = { rec, tx, ty, RS };
   return judgeShots(rec, tx, ty, RS);
 }
-if (/[?&]mock=1/.test(location.search)) window.JM_TEST = { scanShots: (...a) => scanShots(...a), reelTest: async (blob, list, secs) => E.vertical(blob, await pngOf(await scoreCanvas({ name: '2-Minute Jumpers', kind: 'clock', secs: 120 }, 13, 17, { video: true, speed: secs > 30 ? secs / 30 : 1, verified: true })), { dur: secs, ticks: await reelTicks(list, secs), tickX: 22, tickY: 150 }), scanRim: (...a) => scanRim(...a), clipLayers: (...a) => clipLayers(...a), reviewShots: (...a) => reviewShots(...a), scoreCanvas: (...a) => scoreCanvas(...a), voCall: (...a) => voCall(...a), dotd: () => dotd(), drillById }; // test hook, test mode only
+if (/[?&]mock=1/.test(location.search)) window.JM_TEST = { courtThumb: (...a) => courtThumb(...a), scanShots: (...a) => scanShots(...a), reelTest: async (blob, list, secs) => E.vertical(blob, await pngOf(await scoreCanvas({ name: '2-Minute Jumpers', kind: 'clock', secs: 120 }, 13, 17, { video: true, speed: secs > 30 ? secs / 30 : 1, verified: true })), { dur: secs, ticks: await reelTicks(list, secs), tickX: 22, tickY: 150 }), scanRim: (...a) => scanRim(...a), clipLayers: (...a) => clipLayers(...a), reviewShots: (...a) => reviewShots(...a), scoreCanvas: (...a) => scoreCanvas(...a), voCall: (...a) => voCall(...a), dotd: () => dotd(), drillById }; // test hook, test mode only
 function judgeShots(rec, tx, ty, RS) {
   const near = rec.filter(r => r[1] && Math.abs(r[1][0] - tx) < RS[1] * 2.5 && Math.abs(r[1][1] - ty) < RS[1] * 2.5).map(r => r[1][2]).sort((a, b) => a - b);
   const diam = near.length ? 2 * Math.sqrt(near[near.length >> 1] / Math.PI) : 0.5 * RS[1] / 1.3;

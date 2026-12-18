@@ -517,7 +517,8 @@ h2{margin:var(--s5) 0 var(--s3)}
 .pin-t{display:flex;gap:8px}.pin-t label,.pin-n{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu);flex:1}.pin-t input,.pin-n input{min-height:44px;border-radius:12px;border:1px solid var(--ln);background:var(--bg);color:inherit;padding:0 10px;font-size:16px}.pin-c{display:flex;gap:8px;align-items:center;font-size:14px}
 .fc-hero{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;width:100%;padding:28px 18px;border:1px solid var(--o);color:inherit;font:inherit}.fc-hi{width:64px;height:64px;border-radius:50%;background:rgba(255,90,31,.15);display:grid;place-items:center}.fc-hi .ic{width:32px;height:32px;color:var(--o)}.fc-hero b{font-size:20px}.fc-hero .btn{margin-top:6px;width:100%}
 .fc-list{display:flex;flex-direction:column;gap:10px}.fc-card,.fc-card:hover{text-decoration:none}.fc-card *{text-decoration:none}.fc-card{display:flex;align-items:center;gap:12px;padding:10px;border:1px solid var(--ln);border-radius:18px;background:var(--p);color:inherit}.fc-card:active{transform:scale(.99)}
-.cthumb{position:relative;flex:none;width:96px;height:96px;border-radius:14px;overflow:hidden;background:#1b1b1f}.cthumb img{position:absolute;width:256px;height:256px;max-width:none;filter:grayscale(.3) brightness(.85)}.cthumb i{position:absolute;left:36px;top:24px;width:24px;height:24px}.cthumb i .ic{width:24px;height:24px;color:var(--o);fill:rgba(255,90,31,.35);filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))}.cthumb.ph{display:grid;place-items:center}.cthumb.ph .ic{width:30px;height:30px;color:var(--mu)}
+.cthumb{position:relative;flex:none;width:96px;height:96px;border-radius:14px;overflow:hidden;background:#1b1b1f}.cthumb .cart{width:96px;height:96px;display:block}.cthumb .cposter{width:100%;height:100%;object-fit:cover;display:block}.cthumb .cplay{position:absolute;left:8px;top:8px;width:22px;height:22px;border-radius:50%;background:rgba(10,10,11,.7);display:grid;place-items:center}.cthumb .cplay .ic{width:12px;height:12px;color:#fff}
+.cthumb.live{box-shadow:0 0 0 2px var(--o),0 0 16px rgba(255,90,31,.55)}.cfaces{position:absolute;left:5px;bottom:5px;display:flex}.cfaces .avi{border:2px solid var(--o);margin-left:-8px;box-sizing:border-box}.cfaces .avi:first-child{margin-left:0}
 .fc-b{flex:1;display:flex;flex-direction:column;gap:3px;min-width:0}.fc-b b{font-size:16px;line-height:1.25}.fc-b .mu{font-size:13px}.fc-live{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--o)}.fc-soon{font-size:13px;font-weight:600}.fc-go{color:var(--mu);font-size:22px}
 .jsh{position:fixed;inset:0;z-index:130;background:rgba(0,0,0,.6);display:flex;align-items:flex-end}.jsh-c{width:100%;background:var(--p);border-radius:20px 20px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom));display:grid;gap:10px}.ss-sp.long{font-size:30px}
 </style>
@@ -526,14 +527,14 @@ h2{margin:var(--s5) 0 var(--s3)}
 <header class="top"><a class="logo" href="#/" aria-label="Jamoja home">JAM<i></i>JA</a><div class="tr" id="tr"></div></header>
 <nav class="bn" id="nav" hidden aria-label="Main"></nav>
 <main id="view" aria-live="polite"><p class="mu">Loading…</p></main>
-<script>window.JM_V='20261219f';
+<script>window.JM_V='20261219g';
 // Safety net: if the app has not started in 10 s (a stale or failed file), offer a clean reload instead of "Loading…" forever.
 window.addEventListener('error', e => { window.JM_ERR = (e && e.message) || 'error'; }, true);
 setTimeout(() => { if (window.JM_BOOTED) return; const v = document.getElementById('view'); if (!v) return;
   v.innerHTML = '<div style="text-align:center;padding:40px 16px"><p style="font-size:17px;margin:0 0 6px">Jamoja is taking too long to start.</p><p class="mu" style="margin:0 0 16px;font-size:14px">' + (window.JM_ERR ? 'Something did not load right.' : 'Your connection may be slow.') + '</p><button class="btn" id="jmreload" style="min-width:200px">Tap to reload</button></div>';
   document.getElementById('jmreload').onclick = () => { const u = new URL(location.href); u.searchParams.set('r', Date.now()); location.replace(u.href); };
 }, 10000);</script>
-<script src="vendor/supabase.js?v=20261219f"></script>
-<script type="module" src="app.js?v=20261219f"></script>
+<script src="vendor/supabase.js?v=20261219g"></script>
+<script type="module" src="app.js?v=20261219g"></script>
 </body>
 </html>
