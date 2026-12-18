@@ -1,7 +1,7 @@
-import * as E from './engine.js?v=20261219c';
-import * as R from './rec.js?v=20261219c';
-import { channel, rooms, battles, drills, auth, profiles, games, players, highlights, fires, posts, postFires, follows, comments, profileViews, notes, pushSubs, dms, blocks, rsvps, courts, live, nextUp, events, stories, ratings, storage, mode, ready } from './db.js?v=20261219c';
-import { PRO_LINK } from './config.js?v=20261219c';
+import * as E from './engine.js?v=20261219d';
+import * as R from './rec.js?v=20261219d';
+import { channel, rooms, battles, drills, auth, profiles, games, players, highlights, fires, posts, postFires, follows, comments, profileViews, notes, pushSubs, dms, blocks, rsvps, courts, live, nextUp, events, stories, ratings, storage, mode, ready } from './db.js?v=20261219d';
+import { PRO_LINK } from './config.js?v=20261219d';
 const LEVELS = ['Recreation', 'High school', 'College', 'Pro'];
 const LV = { Recreation: 'REC', 'High school': 'HS', College: 'COLLEGE', Pro: 'PRO' };
 const lvBadge = p => p && p.level ? `<span class="lv">${LV[p.level]}</span>` : '';
@@ -26,7 +26,7 @@ async function toJpeg(file, max = 1440) {
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
   return new Promise(r => c.toBlob(b => b.arrayBuffer().then(a => r(new Uint8Array(a))), 'image/jpeg', 0.85));
 }
-const APP_V = '20261219c';
+const APP_V = '20261219d';
 // Moving from biz.higherthan7.com/jamoja to jamoja.io: the old address hands over this phone's Jamoja settings
 // (levels, program, rim spots, goals) in ?carry=. Logins don't move: people sign in once more.
 try { const cq = new URLSearchParams(location.search).get('carry'); if (cq) { const o = JSON.parse(decodeURIComponent(escape(atob(cq)))); for (const k in o) if (/^jm\./.test(k) && typeof o[k] === 'string' && localStorage.getItem(k) == null) localStorage.setItem(k, o[k]); history.replaceState(null, '', location.pathname + location.hash); } } catch (e) { /* nothing to carry */ }
@@ -1007,8 +1007,8 @@ async function courtPage(place) {
   const regs = {}; for (const g of runs) if (g.owner) { const r = regs[g.owner.handle] || (regs[g.owner.handle] = { u: g.owner, n: 0 }); r.n++; }
   const regulars = Object.values(regs).sort((a, b) => b.n - a.n).slice(0, 8);
   await storage.prep([...hs.flatMap(h => [h.path, h.poster]), ...board.map(k => k.u.avatar), ...regulars.map(r => r.u.avatar)].filter(Boolean));
-  const ct = await courts.byName(place).catch(() => null);
-  const ll = ct && ct.lat != null ? ct : runs.find(g => g.lat != null);
+  const ct = await courts.byName(place).catch(() => null), hint = COURT_HINT && COURT_HINT.name === place && COURT_HINT.lat != null ? COURT_HINT : null;
+  const ll = ct && ct.lat != null ? ct : hint || runs.find(g => g.lat != null);
   const map = ll ? `https://www.google.com/maps/search/?api=1&query=${ll.lat},${ll.lng}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}`;
   const dir = ll ? `https://www.google.com/maps/dir/?api=1&destination=${ll.lat},${ll.lng}` : `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(place)}`;
   const embed = `https://maps.google.com/maps?q=${ll ? `${ll.lat},${ll.lng}` : encodeURIComponent(place)}&z=16&output=embed`;
@@ -1061,7 +1061,7 @@ function pinSheet(place, ct, done) {
       b.disabled = true; b.textContent = 'Pinning…';
       try {
         let c = ct || await courts.byName(place);
-        if (!c) { const sp = when === 'later' ? null : await spotHere(6000).catch(() => null); c = await courts.add({ name: place.slice(0, 80), ...(sp ? { lat: sp.lat, lng: sp.lng } : {}) }); }
+        if (!c) { const h = COURT_HINT && COURT_HINT.name === place && COURT_HINT.lat != null ? COURT_HINT : null, sp = h || (when === 'later' ? null : await spotHere(6000).catch(() => null)); c = await courts.add({ name: place.slice(0, 80), ...(sp ? { lat: sp.lat, lng: sp.lng } : {}) }); }
         await courts.pin({ court_id: c.id, kind, starts_at: st.toISOString(), ends_at: en.toISOString(), note: sh.querySelector('#pnote').value.trim().slice(0, 120) || null });
         track('court_pin', { kind, later: when === 'later' }); sh.remove(); toast("Pinned. People checking this court will see you."); done && done();
       } catch (err) { b.disabled = false; b.textContent = 'Pin it'; m.textContent = 'Could not pin: ' + (err.message || err); }
@@ -1070,20 +1070,60 @@ function pinSheet(place, ct, done) {
 }
 // Find a court: every court the community added, nearest first once we know where you are, with who's pinned there.
 const kmBetween = (a, b) => { const r = Math.PI / 180, dLa = (b.lat - a.lat) * r, dLo = (b.lng - a.lng) * r, h = Math.sin(dLa / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLo / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)); };
-let FIND_LL = null;
+// Courts near you from OpenStreetMap (free, no key): every mapped basketball court, named after its park when it has no name.
+let OSM_CACHE = null;
+async function osmCourts(ll) {
+  if (OSM_CACHE && kmBetween(OSM_CACHE.ll, ll) < 1) return OSM_CACHE.list;
+  const q = `[out:json][timeout:20];(nwr["leisure"="pitch"]["sport"~"basketball"](around:12000,${ll.lat},${ll.lng}););out center tags 80;nwr["leisure"="park"](around:12500,${ll.lat},${ll.lng});out center tags 400;`;
+  const r = await (await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', body: 'data=' + encodeURIComponent(q) })).json();
+  const pt = e => e.lat != null ? { lat: e.lat, lng: e.lon } : e.center ? { lat: e.center.lat, lng: e.center.lon } : null;
+  const parks = (r.elements || []).filter(e => e.tags && e.tags.leisure === 'park' && e.tags.name).map(e => ({ name: e.tags.name, ...pt(e) })).filter(p => p.lat != null);
+  const list = (r.elements || []).filter(e => e.tags && e.tags.leisure === 'pitch').map(e => {
+    const p = pt(e); if (!p) return null; let park = null, pd = 0.35;
+    for (const pk of parks) { const d = kmBetween(p, pk); if (d < pd) { pd = d; park = pk.name; } }
+    const name = (e.tags.name && !/^basketball/i.test(e.tags.name) ? e.tags.name : park ? `${park} Courts` : 'Basketball court').slice(0, 80);
+    return { name, lat: p.lat, lng: p.lng, osm: true, hoops: e.tags.hoops ? +e.tags.hoops : null, indoor: e.tags.indoor === 'yes' || e.tags.covered === 'yes' };
+  }).filter(Boolean);
+  // One card per spot: courts side by side in the same park become one.
+  const merged = []; for (const c of list) { const m = merged.find(x => kmBetween(x, c) < 0.12 && x.name === c.name); if (m) m.n = (m.n || 1) + 1; else merged.push(c); }
+  OSM_CACHE = { ll, list: merged }; return merged;
+}
+// A small map picture for a card: the OpenStreetMap tile the court sits on, with a pin on the exact spot.
+function courtThumb(c) {
+  if (c.lat == null) return `<span class="cthumb ph">${ic('pin')}</span>`;
+  const z = 16, n = 2 ** z, x = (c.lng + 180) / 360 * n, lr = c.lat * Math.PI / 180, y = (1 - Math.log(Math.tan(lr) + 1 / Math.cos(lr)) / Math.PI) / 2 * n;
+  const X = x * 256 - 48, Y = y * 256 - 48, tx0 = Math.floor(X / 256), ty0 = Math.floor(Y / 256), imgs = []; // 2x2 tiles always cover the 96px window
+  for (const dx of [0, 1]) for (const dy of [0, 1]) imgs.push(`<img src="https://tile.openstreetmap.org/${z}/${(tx0 + dx + n) % n}/${ty0 + dy}.png" alt="" loading="lazy" style="left:${((tx0 + dx) * 256 - X).toFixed(0)}px;top:${((ty0 + dy) * 256 - Y).toFixed(0)}px">`);
+  return `<span class="cthumb">${imgs.join('')}<i>${ic('pin')}</i></span>`;
+}
+let FIND_LL = null, COURT_HINT = null;
 async function findCourts() {
+  if (!FIND_LL && navigator.permissions) { try { const st = await navigator.permissions.query({ name: 'geolocation' }); if (st.state === 'granted') { const sp = await spotHere(8000).catch(() => null); if (sp) FIND_LL = { lat: sp.lat, lng: sp.lng, place: sp.place }; } } catch (e) { /* not supported */ } }
   const [cs, pins] = await Promise.all([courts.list().catch(() => []), courts.pins().catch(() => [])]);
   const byCourt = {}; for (const p of pins) (byCourt[p.court_id] = byCourt[p.court_id] || []).push(p);
-  const nowT = Date.now(), here = id => (byCourt[id] || []).filter(p => new Date(p.starts_at) <= nowT).length, later = id => (byCourt[id] || []).filter(p => new Date(p.starts_at) > nowT).length;
-  const mi = km => km < 0.2 ? 'right here' : `${(km * 0.621).toFixed(km < 16 ? 1 : 0)} mi`;
-  const list = cs.map(c => ({ ...c, km: FIND_LL && c.lat != null ? kmBetween(FIND_LL, c) : null })).sort((a, b) => (here(b.id) - here(a.id)) || ((a.km ?? 1e9) - (b.km ?? 1e9)) || ((later(b.id)) - later(a.id)));
-  const embed = FIND_LL ? `https://maps.google.com/maps?q=basketball%20court&ll=${FIND_LL.lat},${FIND_LL.lng}&z=13&output=embed` : '';
-  V.innerHTML = `<h1>Find a court</h1><p class="mu" style="margin-top:-6px">Courts the Jamoja community added. Pin where you're playing so people can come run.</p>
-    <div class="row" style="gap:8px;margin:12px 0"><button class="btn" id="fcloc" type="button" style="flex:1">${ic('pin')} ${FIND_LL ? 'Update my location' : 'Courts near me'}</button><button class="btn g" id="fcadd" type="button" style="flex:1">+ Add a court</button></div>
-    ${embed ? `<div class="cmap"><iframe src="${esc(embed)}" title="Basketball courts near you on Google Maps" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe></div><p class="mu" style="font-size:13px;margin:6px 0 0">Google Maps shows courts near you. Add one Jamoja doesn't have yet so people can pin it.</p>` : ''}
-    <div class="list fcl-l" style="margin-top:12px">${list.length ? list.map(c => `<a class="fcr" href="${courtUrl(c.name)}"><span><b>${esc(c.name)}</b><span class="mu">${c.km != null ? mi(c.km) + ' · ' : ''}${here(c.id) ? `<span class="lvdot"></span> ${here(c.id)} here now` : later(c.id) ? `${later(c.id)} coming later` : 'No one pinned yet'}</span></span><span class="mu">›</span></a>`).join('') : '<p class="mu">No courts yet. Add the one you play at.</p>'}</div>`;
-  V.querySelector('#fcloc').onclick = async e => { const b = e.currentTarget; b.disabled = true; b.textContent = 'Finding you…'; const sp = await spotHere(9000).catch(() => null); if (!sp) { b.disabled = false; b.textContent = 'Courts near me'; return toast('Allow location for Jamoja to sort courts by distance.'); } FIND_LL = { lat: sp.lat, lng: sp.lng }; FIND_LL.place = sp.place; findCourts(); };
-  V.querySelector('#fcadd').onclick = () => ME ? addCourtSheet() : go('#/login?mode=up&next=' + encodeURIComponent('#/courts'));
+  const nowT = Date.now(), here = c => c.id ? (byCourt[c.id] || []).filter(p => new Date(p.starts_at) <= nowT).length : 0, later = c => c.id ? (byCourt[c.id] || []).filter(p => new Date(p.starts_at) > nowT).length : 0;
+  if (!FIND_LL) {
+    V.innerHTML = `<h1>Find a court</h1><button class="card fc-hero" id="fcloc" type="button"><span class="fc-hi">${ic('pin')}</span><b>Find courts near me</b><span class="mu">See every court around you, who's playing there now, and pin your run.</span><span class="btn">Use my location</span></button>
+      ${cs.length ? `<h2>Courts on Jamoja</h2><div class="fc-list">${cs.map(c => fcCard(c, here(c), later(c), null)).join('')}</div>` : ''}`;
+  } else {
+    V.innerHTML = `<h1>Find a court</h1><p class="mu" style="margin-top:-6px">${FIND_LL.place ? 'Near ' + esc(FIND_LL.place.split(',').slice(-1)[0].trim()) : 'Near you'} · <a href="https://www.google.com/maps/search/basketball+court/@${FIND_LL.lat},${FIND_LL.lng},14z" target="_blank" rel="noopener">Open in Google Maps</a></p><div class="fc-list" id="fcl"><div class="card mu">Finding courts near you…</div></div>
+      <button class="btn g w" id="fcadd" type="button" style="margin-top:14px">+ Add a court that's missing</button><p class="mu" style="font-size:11px;margin-top:8px">Court locations © OpenStreetMap contributors</p>`;
+    const osm = await osmCourts(FIND_LL).catch(() => []);
+    const mine = cs.filter(c => c.lat == null || kmBetween(FIND_LL, c) < 40);
+    const all = [...mine]; for (const o of osm) if (!all.some(c => c.lat != null && kmBetween(c, o) < 0.15)) all.push(o);
+    const withD = all.map(c => ({ c, km: c.lat != null ? kmBetween(FIND_LL, c) : null })).sort((a, b) => (here(b.c) - here(a.c)) || (later(b.c) - later(a.c)) || ((a.km ?? 1e9) - (b.km ?? 1e9))).slice(0, 40);
+    const box = V.querySelector('#fcl'); if (!box) return;
+    box.innerHTML = withD.length ? withD.map(({ c, km }) => fcCard(c, here(c), later(c), km)).join('') : `<div class="card mu">No courts mapped near you yet. Add the one you play at.</div>`;
+    V.querySelector('#fcadd').onclick = () => ME ? addCourtSheet() : go('#/login?mode=up&next=' + encodeURIComponent('#/courts'));
+  }
+  const loc = V.querySelector('#fcloc'); if (loc) loc.onclick = async () => { loc.disabled = true; loc.querySelector('.btn').textContent = 'Finding you…'; const sp = await spotHere(9000).catch(() => null); if (!sp) { loc.disabled = false; loc.querySelector('.btn').textContent = 'Use my location'; return toast('Allow location for Jamoja to find courts near you.'); } FIND_LL = { lat: sp.lat, lng: sp.lng, place: sp.place }; findCourts(); };
+  V.querySelectorAll('[data-cn]').forEach(a => a.addEventListener('click', () => { COURT_HINT = { name: a.dataset.cn, lat: a.dataset.lat ? +a.dataset.lat : null, lng: a.dataset.lng ? +a.dataset.lng : null }; }));
+}
+function fcCard(c, nHere, nLater, km) {
+  const mi = km == null ? '' : km < 0.2 ? 'Right here' : `${(km * 0.621).toFixed(km < 16 ? 1 : 0)} mi`;
+  const tag = nHere ? `<span class="fc-live"><span class="lvdot"></span>${nHere} here now</span>` : nLater ? `<span class="fc-soon">${nLater} coming later</span>` : '';
+  const meta = [mi, c.n > 1 ? `${c.n} courts` : '', c.indoor ? 'Indoor' : ''].filter(Boolean).join(' · ');
+  return `<a class="fc-card" href="${courtUrl(c.name)}" data-cn="${esc(c.name)}" data-lat="${c.lat ?? ''}" data-lng="${c.lng ?? ''}">${courtThumb(c)}<span class="fc-b"><b>${esc(c.name)}</b>${meta ? `<span class="mu">${meta}</span>` : ''}${tag || `<span class="mu fc-none">No one pinned yet</span>`}</span><span class="fc-go">›</span></a>`;
 }
 function addCourtSheet() {
   const sh = document.createElement('div'); sh.className = 'jsh';
@@ -2323,7 +2363,7 @@ async function runAutoSpots(hs, btn, done, g) {
   if (busy) return; busy = true; R.keepAwake(true); btn.disabled = true; const t0 = Date.now();
   const say = t => { btn.textContent = t; };
   try {
-    const S = await import('./spot.js?v=20261219c');
+    const S = await import('./spot.js?v=20261219d');
     const shots = hs.filter(h => SHOTS.has(h.play_type || 'Bucket') && h.play_type !== 'Miss');
     const todo = shots.filter(h => h.shot_x == null);
     say('Opening clips…');
@@ -2349,7 +2389,7 @@ async function runAutoSpots(hs, btn, done, g) {
 }
 // Exact shot spots: tap the 4 paint corners on a frame, once per game (same camera). Every shot with a known shooter is remapped.
 async function calibrateCourt(g, hs, done) {
-  const S = await import('./spot.js?v=20261219c');
+  const S = await import('./spot.js?v=20261219d');
   const clip = hs.find(h => h.path); if (!clip) return toast('No clip to calibrate on.');
   const el = document.createElement('div'); el.className = 'rv'; document.body.append(el); document.documentElement.style.overflow = 'hidden';
   const names = ['Baseline, left corner of the paint', 'Baseline, right corner of the paint', 'Free throw line, right end', 'Free throw line, left end'];
