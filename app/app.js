@@ -1,7 +1,7 @@
-import * as E from './engine.js?v=20261218b';
-import * as R from './rec.js?v=20261218b';
-import { channel, rooms, battles, drills, auth, profiles, games, players, highlights, fires, posts, postFires, follows, comments, profileViews, notes, pushSubs, dms, blocks, rsvps, live, nextUp, events, stories, ratings, storage, mode, ready } from './db.js?v=20261218b';
-import { PRO_LINK } from './config.js?v=20261218b';
+import * as E from './engine.js?v=20261218c';
+import * as R from './rec.js?v=20261218c';
+import { channel, rooms, battles, drills, auth, profiles, games, players, highlights, fires, posts, postFires, follows, comments, profileViews, notes, pushSubs, dms, blocks, rsvps, live, nextUp, events, stories, ratings, storage, mode, ready } from './db.js?v=20261218c';
+import { PRO_LINK } from './config.js?v=20261218c';
 const LEVELS = ['Recreation', 'High school', 'College', 'Pro'];
 const LV = { Recreation: 'REC', 'High school': 'HS', College: 'COLLEGE', Pro: 'PRO' };
 const lvBadge = p => p && p.level ? `<span class="lv">${LV[p.level]}</span>` : '';
@@ -26,7 +26,7 @@ async function toJpeg(file, max = 1440) {
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
   return new Promise(r => c.toBlob(b => b.arrayBuffer().then(a => r(new Uint8Array(a))), 'image/jpeg', 0.85));
 }
-const APP_V = '20261218b';
+const APP_V = '20261218c';
 // Moving from biz.higherthan7.com/jamoja to jamoja.io: the old address hands over this phone's Jamoja settings
 // (levels, program, rim spots, goals) in ?carry=. Logins don't move: people sign in once more.
 try { const cq = new URLSearchParams(location.search).get('carry'); if (cq) { const o = JSON.parse(decodeURIComponent(escape(atob(cq)))); for (const k in o) if (/^jm\./.test(k) && typeof o[k] === 'string' && localStorage.getItem(k) == null) localStorage.setItem(k, o[k]); history.replaceState(null, '', location.pathname + location.hash); } } catch (e) { /* nothing to carry */ }
@@ -1276,7 +1276,7 @@ async function scoreCanvas(d, makes, att, o = {}) { // o.video: transparent midd
   let g = x.createLinearGradient(0, 0, 0, 220); g.addColorStop(0, 'rgba(0,0,0,.7)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, W, 220);
   try { const lg = await imgOf(await jmMark()), k = 2.2; x.drawImage(lg, (W - lg.width * k) / 2, 50, lg.width * k, lg.height * k); } catch (e) { /* no logo */ }
   if (o.speed > 1) { x.font = B(34); x.fillStyle = '#ff5a1f'; x.textAlign = 'right'; x.fillText(`${Math.round(o.speed * 10) / 10}X SPEED`, W - 30, 160); }
-  const top = o.video ? H - 470 : 430;
+  const top = o.video ? H - 530 : 430; // video: leaves room for the camera line and the @handle above the button
   if (o.video) { g = x.createLinearGradient(0, top - 120, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.3, 'rgba(0,0,0,.75)'); g.addColorStop(1, 'rgba(0,0,0,.94)'); x.fillStyle = g; x.fillRect(0, top - 120, W, H - top + 120); }
   x.textAlign = 'center'; x.fillStyle = '#ff5a1f'; T(d.name.toUpperCase(), 50, top, 620);
   x.fillStyle = '#fff'; T(d.kind === 'shots' ? `${makes}/${att}` : String(makes), o.video ? 200 : 280, top + (o.video ? 185 : 260), 600);
@@ -2215,7 +2215,7 @@ async function runAutoSpots(hs, btn, done, g) {
   if (busy) return; busy = true; R.keepAwake(true); btn.disabled = true; const t0 = Date.now();
   const say = t => { btn.textContent = t; };
   try {
-    const S = await import('./spot.js?v=20261218b');
+    const S = await import('./spot.js?v=20261218c');
     const shots = hs.filter(h => SHOTS.has(h.play_type || 'Bucket') && h.play_type !== 'Miss');
     const todo = shots.filter(h => h.shot_x == null);
     say('Opening clips…');
@@ -2241,7 +2241,7 @@ async function runAutoSpots(hs, btn, done, g) {
 }
 // Exact shot spots: tap the 4 paint corners on a frame, once per game (same camera). Every shot with a known shooter is remapped.
 async function calibrateCourt(g, hs, done) {
-  const S = await import('./spot.js?v=20261218b');
+  const S = await import('./spot.js?v=20261218c');
   const clip = hs.find(h => h.path); if (!clip) return toast('No clip to calibrate on.');
   const el = document.createElement('div'); el.className = 'rv'; document.body.append(el); document.documentElement.style.overflow = 'hidden';
   const names = ['Baseline, left corner of the paint', 'Baseline, right corner of the paint', 'Free throw line, right end', 'Free throw line, left end'];
