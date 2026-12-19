@@ -181,6 +181,7 @@ input[type=search].t{-webkit-appearance:none;appearance:none}
 .rec .rx{position:absolute;top:calc(14px + env(safe-area-inset-top));right:14px;z-index:3;width:44px;height:44px;border-radius:50%;border:0;background:#000a;color:#fff;font-size:20px}
 .rdot.off{background:#777;animation:none}
 .bucket.start{background:#fff;color:#0a0a0b}
+#bk{position:absolute;right:14px;bottom:calc(70px + env(safe-area-inset-bottom));width:76px;height:76px;border-width:3px;font-size:15px;letter-spacing:0;opacity:.92;box-shadow:0 4px 16px #0008}
 .rtitle{position:relative;margin:0 16px 2px;font:22px/1.1 var(--hd);color:#fff;text-shadow:0 1px 4px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rsheet{position:absolute;left:12px;right:12px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:4;background:var(--p);border:1px solid var(--ln);border-radius:18px;padding:16px}
 nav.bn .film span{background:#2a2a2e;color:var(--ink);border:1px solid var(--ln)}nav.bn .film.on span{background:var(--o);color:#0a0a0b;border-color:var(--o)}
@@ -528,14 +529,14 @@ h2{margin:var(--s5) 0 var(--s3)}
 <header class="top"><a class="logo" href="#/" aria-label="Jamoja home">JAM<i></i>JA</a><div class="tr" id="tr"></div></header>
 <nav class="bn" id="nav" hidden aria-label="Main"></nav>
 <main id="view" aria-live="polite"><p class="mu">Loading…</p></main>
-<script>window.JM_V='20261219i';
+<script>window.JM_V='20261219j';
 // Safety net: if the app has not started in 10 s (a stale or failed file), offer a clean reload instead of "Loading…" forever.
 window.addEventListener('error', e => { window.JM_ERR = (e && e.message) || 'error'; }, true);
 setTimeout(() => { if (window.JM_BOOTED) return; const v = document.getElementById('view'); if (!v) return;
   v.innerHTML = '<div style="text-align:center;padding:40px 16px"><p style="font-size:17px;margin:0 0 6px">Jamoja is taking too long to start.</p><p class="mu" style="margin:0 0 16px;font-size:14px">' + (window.JM_ERR ? 'Something did not load right.' : 'Your connection may be slow.') + '</p><button class="btn" id="jmreload" style="min-width:200px">Tap to reload</button></div>';
   document.getElementById('jmreload').onclick = () => { const u = new URL(location.href); u.searchParams.set('r', Date.now()); location.replace(u.href); };
 }, 10000);</script>
-<script src="vendor/supabase.js?v=20261219i"></script>
-<script type="module" src="app.js?v=20261219i"></script>
+<script src="vendor/supabase.js?v=20261219j"></script>
+<script type="module" src="app.js?v=20261219j"></script>
 </body>
 </html>
