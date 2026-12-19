@@ -1,7 +1,7 @@
-import * as E from './engine.js?v=20261219j';
-import * as R from './rec.js?v=20261219j';
-import { channel, rooms, battles, drills, auth, profiles, games, players, highlights, fires, posts, postFires, follows, comments, profileViews, notes, pushSubs, dms, blocks, rsvps, courts, live, nextUp, events, stories, ratings, storage, mode, ready } from './db.js?v=20261219j';
-import { PRO_LINK } from './config.js?v=20261219j';
+import * as E from './engine.js?v=20261219k';
+import * as R from './rec.js?v=20261219k';
+import { channel, rooms, battles, drills, auth, profiles, games, players, highlights, fires, posts, postFires, follows, comments, profileViews, notes, pushSubs, dms, blocks, rsvps, courts, live, nextUp, events, stories, ratings, storage, mode, ready } from './db.js?v=20261219k';
+import { PRO_LINK } from './config.js?v=20261219k';
 const LEVELS = ['Recreation', 'High school', 'College', 'Pro'];
 const LV = { Recreation: 'REC', 'High school': 'HS', College: 'COLLEGE', Pro: 'PRO' };
 const lvBadge = p => p && p.level ? `<span class="lv">${LV[p.level]}</span>` : '';
@@ -26,7 +26,7 @@ async function toJpeg(file, max = 1440) {
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
   return new Promise(r => c.toBlob(b => b.arrayBuffer().then(a => r(new Uint8Array(a))), 'image/jpeg', 0.85));
 }
-const APP_V = '20261219j';
+const APP_V = '20261219k';
 // Moving from biz.higherthan7.com/jamoja to jamoja.io: the old address hands over this phone's Jamoja settings
 // (levels, program, rim spots, goals) in ?carry=. Logins don't move: people sign in once more.
 try { const cq = new URLSearchParams(location.search).get('carry'); if (cq) { const o = JSON.parse(decodeURIComponent(escape(atob(cq)))); for (const k in o) if (/^jm\./.test(k) && typeof o[k] === 'string' && localStorage.getItem(k) == null) localStorage.setItem(k, o[k]); history.replaceState(null, '', location.pathname + location.hash); } } catch (e) { /* nothing to carry */ }
@@ -857,7 +857,7 @@ async function liveBox(g) {
   await storage.prep(ss.map(x => x.user && x.user.avatar).filter(Boolean));
   const mins = x => Math.max(1, Math.round((new Date(x.last) - new Date(x.first)) / 60000));
   const onAir = ss.some(x => x.isLive);
-  const upcoming = g.starts_at && new Date(g.starts_at).getTime() > Date.now() - 6 * 3600e3; // a finished game has nothing to go live for
+  const upcoming = (g.starts_at || g.created_at) && new Date(g.starts_at || g.created_at).getTime() > Date.now() - 6 * 3600e3; // a finished game has nothing to go live for
   if (!upcoming && !ss.length) return '';
   const day = ME && upcoming ? `<div class="gameday"><b class="gd-t">Game day</b>
       <button class="btn w gd-live" id="golive"><span class="lvdot"></span> Go live${own ? ' + highlights' : ''}</button>
@@ -2385,7 +2385,7 @@ async function runAutoSpots(hs, btn, done, g) {
   if (busy) return; busy = true; R.keepAwake(true); btn.disabled = true; const t0 = Date.now();
   const say = t => { btn.textContent = t; };
   try {
-    const S = await import('./spot.js?v=20261219j');
+    const S = await import('./spot.js?v=20261219k');
     const shots = hs.filter(h => SHOTS.has(h.play_type || 'Bucket') && h.play_type !== 'Miss');
     const todo = shots.filter(h => h.shot_x == null);
     say('Opening clips…');
@@ -2411,7 +2411,7 @@ async function runAutoSpots(hs, btn, done, g) {
 }
 // Exact shot spots: tap the 4 paint corners on a frame, once per game (same camera). Every shot with a known shooter is remapped.
 async function calibrateCourt(g, hs, done) {
-  const S = await import('./spot.js?v=20261219j');
+  const S = await import('./spot.js?v=20261219k');
   const clip = hs.find(h => h.path); if (!clip) return toast('No clip to calibrate on.');
   const el = document.createElement('div'); el.className = 'rv'; document.body.append(el); document.documentElement.style.overflow = 'hidden';
   const names = ['Baseline, left corner of the paint', 'Baseline, right corner of the paint', 'Free throw line, right end', 'Free throw line, left end'];
@@ -3506,7 +3506,7 @@ async function newGame() {
     <div id="go" class="gostick" hidden><button class="btn w" id="mk" style="min-height:56px;font-size:18px">Make highlights</button><div id="prog" hidden><div class="bar"><b id="pb"></b></div><p class="mu" id="pt"></p></div></div>`;
   const val = id => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
   // A filmed or uploaded game is not a meetup: it has a played date and no start time, so it never shows as an upcoming run.
-  const playedOn = () => { const f = srcs.find(x => x.file && x.file.lastModified); const d = f ? new Date(f.file.lastModified) : new Date(); return (isNaN(d) || d > new Date() ? new Date() : d).toISOString().slice(0, 10); };
+  const playedOn = () => { const f = srcs.find(x => x.file && x.file.lastModified); const d = f ? new Date(f.file.lastModified) : new Date(); const x = isNaN(d) || d > new Date() ? new Date() : d; return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; }; // local date, not UTC (evening games were showing tomorrow)
   const eng = document.getElementById('eng');
   const ready = s => !(s.dur > 60 && !s.rimDone && !s.skipRim && !s.moments.some(m => m.src === 'tap'));
   const showGo = () => { const g = document.getElementById('go'); const d = document.getElementById('gdet'); if (d) d.hidden = !srcs.length;
