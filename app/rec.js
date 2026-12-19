@@ -139,7 +139,7 @@ export function record(opts = {}) {
     $('sbPop').addEventListener('click', ev => { const b = ev.target.closest('[data-p]'); if (b) addPts($('sbPop').dataset.team, +b.dataset.p); });
     // When Auto Bucket sees a make, offer the points in one tap.
     let rsqT = 0;
-    const offerPts = () => { if (!sb.on) return; const q = $('sbQ'); q.innerHTML = `Bucket! <button data-q="h">+2 ${sb.home}</button><button data-q="a">+2 ${sb.away}</button>`; q.hidden = false; clearTimeout(rsqT); rsqT = setTimeout(() => { q.hidden = true; }, 6000); };
+    const offerPts = () => { if (!sb.on) return; const q = $('sbQ'); q.innerHTML = `Bucket! <button data-q="h">+2 ${sb.home}</button><button data-q="a">+2 ${sb.away}</button>`; q.hidden = false; clearTimeout(rsqT); rsqT = setTimeout(() => { q.hidden = true; }, 4000); };
     $('sbQ').addEventListener('click', ev => { const b = ev.target.closest('[data-q]'); if (!b) return; addPts(b.dataset.q, 2); $('sbQ').hidden = true; });
     setInterval(() => { if (sb.on) $('sbClk').textContent = Math.floor(total / 60) + ':' + String(Math.floor(total % 60)).padStart(2, '0'); }, 500);
     sbDraw();
@@ -189,7 +189,7 @@ export function record(opts = {}) {
       else if (cy > 35 && Math.abs(cx - 48) < 8 && t - aboveT < 800 && t - lastAuto > 4000) { lastAuto = t; aboveT = -1e9; if (!warm) { autoN++; mark('auto'); offerPts(); } }
     }, 100);
     $('rgo').onclick = () => { $('rh').textContent = rim ? 'Recording. Auto Bucket is watching the rim.' : 'Recording. Tap BUCKET after a big play.'; startPart(); hideHint(); };
-    function hideHint() { clearTimeout(hideHint.t); hideHint.t = setTimeout(() => { if (recording()) { $('rh').hidden = true; $('rauto').hidden = true; } }, 3000); } // keep the court clear while filming
+    function hideHint() { clearTimeout(hideHint.t); hideHint.t = setTimeout(() => { if (recording()) { $('rh').hidden = true; $('rauto').hidden = true; } }, 3000); clearTimeout(hideHint.w); hideHint.w = setTimeout(() => { if (recording() && !warm) $('rwarm').hidden = true; }, 10000); } // keep the court clear while filming
     $('rwarm').onclick = () => {
       warm = !warm; const b = $('rwarm'); b.classList.toggle('on', warm);
       b.textContent = warm ? 'WARMUPS · not counting. Tap at tip-off' : 'Warming up? Tap';
