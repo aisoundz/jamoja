@@ -161,7 +161,7 @@ export function record(opts = {}) {
       if (nx < 0 || nx > 1 || ny < 0 || ny > 1) return;
       rim = { x: nx, y: ny }; prevPx = null;
       const ring = $('rring'); ring.style.left = (ev.clientX - r.left) + 'px'; ring.style.top = (ev.clientY - r.top) + 'px'; ring.hidden = false;
-      $('rauto').hidden = false; if (recording()) $('rwarm').hidden = false; $('rh').innerHTML = 'Auto Bucket is on. Jamoja marks every make at this rim. Tap BUCKET for anything else.'; $('rh').hidden = false; if (recording()) hideHint();
+      $('rauto').hidden = false; if (recording()) $('rwarm').hidden = false; $('rh').innerHTML = 'Auto Bucket is on. Jamoja marks every make at this rim. Tap BUCKET for anything else.'; $('rh').hidden = recording(); if (recording()) hideHint(); // while filming, the yellow AUTO BUCKET pill says it; no paragraph over the court
       try { localStorage.setItem('jm.autobucket', '1'); } catch (e) { /* private mode */ }
       try { window.jmTrack && window.jmTrack('auto_bucket'); } catch (e) { /* analytics only */ }
     });
@@ -189,7 +189,7 @@ export function record(opts = {}) {
       else if (cy > 35 && Math.abs(cx - 48) < 8 && t - aboveT < 800 && t - lastAuto > 4000) { lastAuto = t; aboveT = -1e9; if (!warm) { autoN++; mark('auto'); offerPts(); } }
     }, 100);
     $('rgo').onclick = () => { $('rh').textContent = rim ? 'Recording. Auto Bucket is watching the rim.' : 'Recording. Tap BUCKET after a big play.'; startPart(); hideHint(); };
-    function hideHint() { clearTimeout(hideHint.t); hideHint.t = setTimeout(() => { if (recording()) { $('rh').hidden = true; $('rauto').hidden = true; } }, 3000); clearTimeout(hideHint.w); hideHint.w = setTimeout(() => { if (recording() && !warm) $('rwarm').hidden = true; }, 10000); } // keep the court clear while filming
+    function hideHint() { clearTimeout(hideHint.t); hideHint.t = setTimeout(() => { if (recording()) { $('rh').hidden = true; $('rauto').hidden = true; } }, 2000); clearTimeout(hideHint.w); hideHint.w = setTimeout(() => { if (recording() && !warm) $('rwarm').hidden = true; }, 10000); } // keep the court clear while filming
     $('rwarm').onclick = () => {
       warm = !warm; const b = $('rwarm'); b.classList.toggle('on', warm);
       b.textContent = warm ? 'WARMUPS · not counting. Tap at tip-off' : 'Warming up? Tap';
