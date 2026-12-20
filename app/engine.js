@@ -102,7 +102,7 @@ export async function analyze(file, opt = {}) {
 export async function cut(src, start, end, onProgress, posterAt, layers) {
   try {
     const r = await cutOnce(src, start, end, onProgress, posterAt, layers);
-    if (IOS) await reset(); // start the next clip with clean memory
+    if (IOS && r.enc) await reset(); // after a re-encode, start the next clip with clean memory (a straight copy barely uses any)
     return r;
   } catch (e) {
     if (!crashed(e)) throw e;
@@ -123,12 +123,14 @@ async function cutOnce(src, start, end, onProgress, posterAt, layers) {
   const size = async p => { try { return (await f.readFile(p)).length; } catch (e) { return 0; } };
   const del = async p => { try { await f.deleteFile(p); } catch (e) { /* gone */ } };
   const encode = ['-vf', scale, '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '28', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '96k', '-ac', '2'];
+  let enc = false;
   f.on('progress', prog);
   try {
     // Fast path: copy without re-encoding (only for H.264). Videos filmed inside the browser can refuse this, so check the result.
     let ok = false;
     const L = (layers || []).filter(l => l && l.png && l.png.length);
     if (L.length) {
+      enc = true;
       const ins = [];
       for (let i = 0; i < L.length; i++) { const p = `/l${id}_${i}.png`; await f.writeFile(p, L[i].png); ins.push('-i', p); }
       const g = [`[0:v]${scale},setsar=1[v0]`];
@@ -147,6 +149,7 @@ async function cutOnce(src, start, end, onProgress, posterAt, layers) {
       if (!ok) await del(out);
     }
     if (!ok) {
+      enc = true;
       const rc = await f.exec(['-ss', start.toFixed(2), '-i', src.inp, '-t', d.toFixed(2), ...encode, '-movflags', '+faststart', out]);
       if (rc !== 0 || (await size(out)) < 2000) { await del(out); const er = new Error('Could not cut this clip. The video may be damaged or too short at that spot'); er.jm = 1; throw er; }
     }
@@ -158,7 +161,7 @@ async function cutOnce(src, start, end, onProgress, posterAt, layers) {
   const video = await f.readFile(out);
   let poster; try { poster = await f.readFile(pos); } catch (e) { const er = new Error('Could not make a cover image for this clip'); er.jm = 1; throw er; }
   await del(out); await del(pos);
-  return { video, poster, dur: d };
+  return { video, poster, dur: d, enc };
 }
 
 export async function close(src) {

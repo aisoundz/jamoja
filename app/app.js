@@ -1,7 +1,7 @@
-import * as E from './engine.js?v=20261221a';
-import * as R from './rec.js?v=20261221a';
-import { channel, rooms, battles, drills, auth, profiles, games, players, highlights, fires, posts, postFires, follows, comments, profileViews, notes, pushSubs, dms, blocks, rsvps, courts, live, nextUp, events, stories, ratings, storage, mode, ready } from './db.js?v=20261221a';
-import { PRO_LINK } from './config.js?v=20261221a';
+import * as E from './engine.js?v=20261221b';
+import * as R from './rec.js?v=20261221b';
+import { channel, rooms, battles, drills, auth, profiles, games, players, highlights, fires, posts, postFires, follows, comments, profileViews, notes, pushSubs, dms, blocks, rsvps, courts, live, nextUp, events, stories, ratings, storage, mode, ready } from './db.js?v=20261221b';
+import { PRO_LINK } from './config.js?v=20261221b';
 const LEVELS = ['Recreation', 'High school', 'College', 'Pro'];
 const LV = { Recreation: 'REC', 'High school': 'HS', College: 'COLLEGE', Pro: 'PRO' };
 const lvBadge = p => p && p.level ? `<span class="lv">${LV[p.level]}</span>` : '';
@@ -26,7 +26,7 @@ async function toJpeg(file, max = 1440) {
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
   return new Promise(r => c.toBlob(b => b.arrayBuffer().then(a => r(new Uint8Array(a))), 'image/jpeg', 0.85));
 }
-const APP_V = '20261221a';
+const APP_V = '20261221b';
 // Moving from biz.higherthan7.com/jamoja to jamoja.io: the old address hands over this phone's Jamoja settings
 // (levels, program, rim spots, goals) in ?carry=. Logins don't move: people sign in once more.
 try { const cq = new URLSearchParams(location.search).get('carry'); if (cq) { const o = JSON.parse(decodeURIComponent(escape(atob(cq)))); for (const k in o) if (/^jm\./.test(k) && typeof o[k] === 'string' && localStorage.getItem(k) == null) localStorage.setItem(k, o[k]); history.replaceState(null, '', location.pathname + location.hash); } } catch (e) { /* nothing to carry */ }
@@ -207,6 +207,14 @@ function toast(m) { let t = document.querySelector('.toast'); if (!t) { t = docu
 const go = h => { if (location.hash === h) route(); else location.hash = h; };
 const qs = () => new URLSearchParams((location.hash.split('?')[1]) || '');
 let busy = false; // true while cutting highlights: warn before leaving
+// Floating pill while highlights finish in the background: you can move between pages, just stay in Jamoja.
+function hlPill(text, href) {
+  let p = document.querySelector('.hlp');
+  if (!text) { if (p) p.remove(); return; }
+  if (!p) { p = document.createElement('a'); p.className = 'hlp'; document.body.appendChild(p); }
+  p.innerHTML = (href ? '' : '<i></i>') + esc(text); p.href = href || 'javascript:void 0';
+  p.onclick = href ? () => setTimeout(() => hlPill(''), 50) : null;
+}
 window.addEventListener('beforeunload', e => { if (busy) { e.preventDefault(); e.returnValue = ''; } });
 
 async function refreshMe() { ME = await auth.user(); MYP = ME ? await profiles.byId(ME.id) : null; }
@@ -243,7 +251,6 @@ const LIVE_OV = new Set();
 async function route() {
   window.JM_BOOTED = 1;
   for (const f of [...LIVE_OV]) { try { f(); } catch (e) { /* already gone */ } } LIVE_OV.clear();
-  if (busy) { toast('Still cutting highlights. Stay on this screen until it finishes.'); return; }
   window.scrollTo(0, 0);
   document.querySelectorAll('.rv:not(.rec-ov),.viewer,.sted,.stv,.shs,.crop').forEach(x => x.remove()); document.documentElement.style.overflow = ''; document.body.classList.remove('typing');
   const tok = ++ROUTE_N;
@@ -2408,7 +2415,7 @@ async function runAutoSpots(hs, btn, done, g) {
   if (busy) return; busy = true; R.keepAwake(true); btn.disabled = true; const t0 = Date.now();
   const say = t => { btn.textContent = t; };
   try {
-    const S = await import('./spot.js?v=20261221a');
+    const S = await import('./spot.js?v=20261221b');
     const shots = hs.filter(h => SHOTS.has(h.play_type || 'Bucket') && h.play_type !== 'Miss');
     const todo = shots.filter(h => h.shot_x == null);
     say('Opening clips…');
@@ -2434,7 +2441,7 @@ async function runAutoSpots(hs, btn, done, g) {
 }
 // Exact shot spots: tap the 4 paint corners on a frame, once per game (same camera). Every shot with a known shooter is remapped.
 async function calibrateCourt(g, hs, done) {
-  const S = await import('./spot.js?v=20261221a');
+  const S = await import('./spot.js?v=20261221b');
   const clip = hs.find(h => h.path); if (!clip) return toast('No clip to calibrate on.');
   const el = document.createElement('div'); el.className = 'rv'; document.body.append(el); document.documentElement.style.overflow = 'hidden';
   const names = ['Baseline, left corner of the paint', 'Baseline, right corner of the paint', 'Free throw line, right end', 'Free throw line, left end'];
@@ -3668,7 +3675,7 @@ async function newGame() {
     if (!document.getElementById('go')) return;
     const gt0 = document.getElementById('gt'); if (!existing && gt0 && !gt0.value.trim()) gt0.value = 'Run ' + new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
     const n = srcs.reduce((a, s) => a + s.moments.filter(m => m.on).length, 0);
-    const go2 = document.getElementById('go'); if (!go2) return; go2.insertAdjacentHTML('afterbegin', `<div class="card" style="border-color:var(--o)"><b>Making ${n} highlight${n > 1 ? 's' : ''} for you</b><p class="mu" style="margin:4px 0 0">Keep this screen open. You can delete any clip you don't like on the game page.</p></div>`);
+    const go2 = document.getElementById('go'); if (!go2) return; go2.insertAdjacentHTML('afterbegin', `<div class="card" style="border-color:var(--o)"><b>Making ${n} highlight${n > 1 ? 's' : ''} for you</b><p class="mu" style="margin:4px 0 0">You can keep using Jamoja while they finish. Just don't close the app. Delete any clip you don't like on the game page.</p></div>`);
     go2.scrollIntoView({ behavior: 'smooth', block: 'center' });
     setTimeout(() => { const m = document.getElementById('mk'); if (m) m.click(); }, 0);
   }
@@ -3697,8 +3704,9 @@ async function newGame() {
       for (let k = 0; k < jobs.length; k++) {
         const { s, m } = jobs[k];
         if (m.done) continue; // made on an earlier try: don't make it twice
-        pt.textContent = `Cutting highlight ${k + 1} of ${jobs.length}. Keep this screen open.`;
-        const c = await E.cut(s, m.start, m.end, p => { pb.style.width = ((k + p * 0.9) / jobs.length * 100) + '%'; }, null, await clipLayers(s, m, pendingScore || game.score));
+        pt.textContent = `Making highlight ${k + 1} of ${jobs.length}. You can keep using Jamoja.`; hlPill(`Making highlights ${k + 1} of ${jobs.length}`);
+        // Phone recordings (H.264) are copied straight out in about a second. Redrawing every frame to stamp the score took 20 to 40 seconds a clip.
+        const c = await E.cut(s, m.start, m.end, p => { pb.style.width = ((k + p * 0.9) / jobs.length * 100) + '%'; }, null, s.codec === 'h264' ? null : await clipLayers(s, m, pendingScore || game.score));
         pt.textContent = `Saving highlight ${k + 1} of ${jobs.length}…`;
         const key = `${ME.id}/${game.id}/${Date.now()}-${k}`;
         await storage.upload(key + '.mp4', c.video, 'video/mp4');
@@ -3711,11 +3719,13 @@ async function newGame() {
       await R.clearParts([...recParts]);
       busy = false; R.keepAwake(false);
       try { localStorage.setItem('jm.made', '1'); } catch (e) { /* private */ }
-      toast(`${jobs.length} highlight${jobs.length > 1 ? 's' : ''} ready.`);
-      go('#/g/' + game.id + '?review=1');
+      const msg = `${jobs.length} highlight${jobs.length > 1 ? 's' : ''} ready`;
+      if (location.hash.startsWith('#/new')) { hlPill(''); toast(msg + '.'); go('#/g/' + game.id + '?review=1'); }
+      else hlPill(msg + '. Tap to watch', '#/g/' + game.id + '?review=1');
     } catch (err) {
       console.error(err); busy = false; R.keepAwake(false);
       const done = jobs.filter(j => j.m.done).length;
+      if (!location.hash.startsWith('#/new')) hlPill(done ? `${done} of ${jobs.length} highlights saved. Tap to see them` : 'Highlights stopped. Tap Make highlights again', done && madeGame ? '#/g/' + madeGame.id : '#/new');
       if (!existing && madeGame && !done) { try { await games.remove(madeGame.id); } catch (e2) { /* leave it */ } madeGame = null; } // nothing saved: don't leave an empty run behind
       if (/memory|RuntimeError/i.test(String(err && err.message))) { pt.innerHTML = `<span class="err" style="display:block">Your phone ran low on memory on highlight ${done + 1} of ${jobs.length}.${done ? ` ${done} ${done > 1 ? 'are' : 'is'} already saved.` : ''} Close other apps, then tap Make highlights again. It picks up where it stopped.</span>`; mk.hidden = false; mk.disabled = false; return; }
       pt.innerHTML = `<span class="err" style="display:block">${esc(err && err.message ? err.message : 'Something went wrong making that highlight (' + String(err && (err.name || err.code || err.errno) || err) + ')')}. Your clips are still here. Try again.</span>`; mk.hidden = false; mk.disabled = false;
