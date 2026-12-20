@@ -134,7 +134,10 @@ export function record(opts = {}) {
       const nm = ev.target.closest('[data-name]');
       if (nm && !recording()) { const k = nm.dataset.name === 'h' ? 'home' : 'away'; const v = prompt('Team name', sb[k]); if (v && v.trim()) { sb[k] = v.trim().slice(0, 14).toUpperCase(); try { localStorage.setItem('jm.sbnames', JSON.stringify({ home: sb.home, away: sb.away })); } catch (e) { /* private */ } sbDraw(); } return; }
       const tm = ev.target.closest('[data-team]'); if (!tm) return; const team = tm.dataset.team;
-      const pop = $('sbPop'); pop.dataset.team = team; pop.innerHTML = `<b>${team === 'h' ? sb.home : sb.away}</b><button data-p="1">+1</button><button data-p="2">+2</button><button data-p="3">+3</button><button data-p="-1">−1</button>`; pop.hidden = false;
+      // One tap = +2 (the common bucket). A quick bar lets you turn it into a free throw or a three, or undo it.
+      addPts(team, 2);
+      const pop = $('sbPop'); pop.dataset.team = team; pop.innerHTML = `<b>+2 ${team === 'h' ? sb.home : sb.away}</b><button data-p="-1">Make it +1</button><button data-p="1">Make it +3</button><button data-p="-2">Undo</button>`; pop.hidden = false;
+      clearTimeout(pop.t); pop.t = setTimeout(() => { pop.hidden = true; }, 3500);
     });
     $('sbPop').addEventListener('click', ev => { const b = ev.target.closest('[data-p]'); if (b) addPts($('sbPop').dataset.team, +b.dataset.p); });
     // When Auto Bucket sees a make, offer the points in one tap.
