@@ -30,7 +30,7 @@ export function record(opts = {}) {
     el.className = 'rec';
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Film in Jamoja');
     el.innerHTML = `<video playsinline muted autoplay></video>
-      <button class="rx" id="rx" aria-label="Exit">✕</button><button class="rflip" id="rflip" type="button" aria-label="Flip camera">⟲ Flip</button><button class="sbd-btn" id="sbBtn" type="button">Scoreboard</button><button class="rvoice" id="rvc" type="button" hidden>🎙 Voice</button>
+      <button class="rx" id="rx" aria-label="Exit">✕</button><button class="rflip" id="rflip" type="button" aria-label="Flip camera">⟲ Flip</button><button class="sbd-btn" id="sbBtn" type="button">Scoreboard</button><button class="rvoice" id="rvc" type="button">🎙 Voice</button>
       <div class="sbd" id="sbBoard" hidden><div class="sbd-t" data-team="h"><b class="sbd-n" data-name="h">HOME</b><b class="sbd-s" id="sbH">0</b></div><span class="sbd-c" id="sbClk">0:00</span><div class="sbd-t" data-team="a"><b class="sbd-s" id="sbA">0</b><b class="sbd-n" data-name="a">AWAY</b></div></div>
       <div class="sbd-pop" id="sbPop" hidden></div><div class="sbd-q" id="sbQ" hidden></div>
       <div class="rtop"><span class="rdot" id="rdot"></span><b id="rt">0:00</b><span id="rst" class="mu">Ready</span></div>
@@ -204,7 +204,6 @@ export function record(opts = {}) {
     // ---------- Voice (test): say "Bucket", "Home two", "Away three", "Free throw home", "Undo", "End game". Uses the phone's own speech recognition (free).
     var VC = { on: false, rec: null, stop() { this.on = false; try { this.rec && this.rec.stop(); } catch (e) { /* idle */ } } };
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (SR) $('rvc').hidden = false;
     const NUM = { one: 1, won: 1, '1': 1, two: 2, to: 2, too: 2, '2': 2, three: 3, tree: 3, free: 3, '3': 3 };
     const heard = (txt, did) => { const f = $('rf'); f.textContent = did ? did : `Heard "${txt}"`; f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); };
     const voiceCmd = raw => {
@@ -227,6 +226,7 @@ export function record(opts = {}) {
     };
     $('rvc').onclick = () => {
       if (VC.on) { VC.stop(); $('rvc').classList.remove('on'); $('rvc').textContent = '🎙 Voice'; return; }
+      if (!SR) { heard('', navigator.standalone ? 'Voice works in Safari. Open jamoja.io in Safari to use it' : 'Voice is not available in this browser. Try Safari or Chrome'); return; }
       VC.on = true; $('rvc').classList.add('on'); $('rvc').textContent = '🎙 Listening'; vStart();
       heard('', 'Say "Home two", "Away three", "Bucket", "Undo"');
     };
