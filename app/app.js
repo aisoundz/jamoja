@@ -1,7 +1,7 @@
-import * as E from './engine.js?v=20261219m';
-import * as R from './rec.js?v=20261219m';
-import { channel, rooms, battles, drills, auth, profiles, games, players, highlights, fires, posts, postFires, follows, comments, profileViews, notes, pushSubs, dms, blocks, rsvps, courts, live, nextUp, events, stories, ratings, storage, mode, ready } from './db.js?v=20261219m';
-import { PRO_LINK } from './config.js?v=20261219m';
+import * as E from './engine.js?v=20261221a';
+import * as R from './rec.js?v=20261221a';
+import { channel, rooms, battles, drills, auth, profiles, games, players, highlights, fires, posts, postFires, follows, comments, profileViews, notes, pushSubs, dms, blocks, rsvps, courts, live, nextUp, events, stories, ratings, storage, mode, ready } from './db.js?v=20261221a';
+import { PRO_LINK } from './config.js?v=20261221a';
 const LEVELS = ['Recreation', 'High school', 'College', 'Pro'];
 const LV = { Recreation: 'REC', 'High school': 'HS', College: 'COLLEGE', Pro: 'PRO' };
 const lvBadge = p => p && p.level ? `<span class="lv">${LV[p.level]}</span>` : '';
@@ -26,7 +26,7 @@ async function toJpeg(file, max = 1440) {
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
   return new Promise(r => c.toBlob(b => b.arrayBuffer().then(a => r(new Uint8Array(a))), 'image/jpeg', 0.85));
 }
-const APP_V = '20261219m';
+const APP_V = '20261221a';
 // Moving from biz.higherthan7.com/jamoja to jamoja.io: the old address hands over this phone's Jamoja settings
 // (levels, program, rim spots, goals) in ?carry=. Logins don't move: people sign in once more.
 try { const cq = new URLSearchParams(location.search).get('carry'); if (cq) { const o = JSON.parse(decodeURIComponent(escape(atob(cq)))); for (const k in o) if (/^jm\./.test(k) && typeof o[k] === 'string' && localStorage.getItem(k) == null) localStorage.setItem(k, o[k]); history.replaceState(null, '', location.pathname + location.hash); } } catch (e) { /* nothing to carry */ }
@@ -318,8 +318,31 @@ async function resumeStreams() {
     }
   } catch (e) { console.warn('resume streams', e); }
 }
+
+// ---------------- First-run walkthrough: four cards, shown once per device after sign-in. Replay from Edit profile.
+const TOUR = [
+  { img: '../media/ad/s_scan.jpg', h: 'Film your run', p: 'Prop up your phone and play. Jamoja finds the buckets and cuts your highlights.', b: 'Try it', go: () => go('#/new') },
+  { img: '../media/ad/s_live.jpg', h: 'Go live', p: 'Stream the game with a scoreboard. Friends watch from anywhere.', b: 'Try it', go: () => { go('#/post'); setTimeout(() => quickLive(), 300); } },
+  { img: '../media/ad/s_drills.jpg', h: 'Train like a game', p: 'Shooting and handles drills that keep score. Beat your best every day.', b: 'Try it', go: () => go('#/drills') },
+  { img: '../media/ad/s_review.jpg', h: 'Get seen', p: 'Every highlight lands on your profile. That is your page to share.', b: 'See my profile', go: () => go('#/u/' + encodeURIComponent(MYP ? MYP.handle : '')) }
+];
+function showTour(force) {
+  try { if (!force && localStorage.getItem('jm.tour')) return; localStorage.setItem('jm.tour', '1'); } catch (e) { if (!force) return; }
+  if (document.querySelector('.jt')) return;
+  const el = document.createElement('div'); el.className = 'jt'; let i = 0;
+  const done = () => el.remove();
+  const draw = () => {
+    const c = TOUR[i], last = i === TOUR.length - 1;
+    el.innerHTML = `<div class="jt-card"><button class="jt-x" aria-label="Skip">Skip</button><img class="jt-img" src="${c.img}" alt=""><div class="jt-dots">${TOUR.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</div><h2 class="jt-h">${c.h}</h2><p class="jt-p">${c.p}</p><div class="jt-btns"><button class="btn g jt-try">${c.b}</button><button class="btn jt-next">${last ? 'Done' : 'Next'}</button></div></div>`;
+    el.querySelector('.jt-x').onclick = done;
+    el.querySelector('.jt-next').onclick = () => { if (last) done(); else { i++; draw(); } };
+    el.querySelector('.jt-try').onclick = () => { done(); c.go(); };
+  };
+  draw(); document.body.appendChild(el);
+}
 async function home() {
   setTimeout(resumeStreams, 900);
+  if (MYP && !LOCAL) setTimeout(() => { if (location.hash === '' || location.hash === '#/') showTour(); }, 600);
   const parts = ME ? await R.savedParts() : [];
   const top = !ME
     ? `${inAppCard()}<section class="lh"><p class="lh-pill"><i></i>Free to start. Runs in your browser.</p><h1 class="lh-h">Every run.<br><span>On the record.</span></h1><p class="lh-p">Film your run and Jamoja cuts every bucket into a highlight. Then train with a coach that calls every rep, counts your shots and levels you up.</p>
@@ -2385,7 +2408,7 @@ async function runAutoSpots(hs, btn, done, g) {
   if (busy) return; busy = true; R.keepAwake(true); btn.disabled = true; const t0 = Date.now();
   const say = t => { btn.textContent = t; };
   try {
-    const S = await import('./spot.js?v=20261219m');
+    const S = await import('./spot.js?v=20261221a');
     const shots = hs.filter(h => SHOTS.has(h.play_type || 'Bucket') && h.play_type !== 'Miss');
     const todo = shots.filter(h => h.shot_x == null);
     say('Opening clips…');
@@ -2411,7 +2434,7 @@ async function runAutoSpots(hs, btn, done, g) {
 }
 // Exact shot spots: tap the 4 paint corners on a frame, once per game (same camera). Every shot with a known shooter is remapped.
 async function calibrateCourt(g, hs, done) {
-  const S = await import('./spot.js?v=20261219m');
+  const S = await import('./spot.js?v=20261221a');
   const clip = hs.find(h => h.path); if (!clip) return toast('No clip to calibrate on.');
   const el = document.createElement('div'); el.className = 'rv'; document.body.append(el); document.documentElement.style.overflow = 'hidden';
   const names = ['Baseline, left corner of the paint', 'Baseline, right corner of the paint', 'Free throw line, right end', 'Free throw line, left end'];
@@ -2586,7 +2609,7 @@ async function scanShots(url, rim, zoom, onProgress, host) {
   if (window.JM_TEST) window.JM_TEST.last = { rec, tx, ty, RS };
   return judgeShots(rec, tx, ty, RS);
 }
-if (/[?&]mock=1/.test(location.search)) window.JM_TEST = { courtThumb: (...a) => courtThumb(...a), scanShots: (...a) => scanShots(...a), reelTest: async (blob, list, secs) => E.vertical(blob, await pngOf(await scoreCanvas({ name: '2-Minute Jumpers', kind: 'clock', secs: 120 }, 13, 17, { video: true, speed: secs > 30 ? secs / 30 : 1, verified: true })), { dur: secs, ticks: await reelTicks(list, secs), tickX: 22, tickY: 150 }), scanRim: (...a) => scanRim(...a), clipLayers: (...a) => clipLayers(...a), reviewShots: (...a) => reviewShots(...a), scoreCanvas: (...a) => scoreCanvas(...a), voCall: (...a) => voCall(...a), dotd: () => dotd(), drillById }; // test hook, test mode only
+if (/[?&]mock=1/.test(location.search)) window.JM_TEST = { tour: () => showTour(true), courtThumb: (...a) => courtThumb(...a), scanShots: (...a) => scanShots(...a), reelTest: async (blob, list, secs) => E.vertical(blob, await pngOf(await scoreCanvas({ name: '2-Minute Jumpers', kind: 'clock', secs: 120 }, 13, 17, { video: true, speed: secs > 30 ? secs / 30 : 1, verified: true })), { dur: secs, ticks: await reelTicks(list, secs), tickX: 22, tickY: 150 }), scanRim: (...a) => scanRim(...a), clipLayers: (...a) => clipLayers(...a), reviewShots: (...a) => reviewShots(...a), scoreCanvas: (...a) => scoreCanvas(...a), voCall: (...a) => voCall(...a), dotd: () => dotd(), drillById }; // test hook, test mode only
 function judgeShots(rec, tx, ty, RS) {
   const near = rec.filter(r => r[1] && Math.abs(r[1][0] - tx) < RS[1] * 2.5 && Math.abs(r[1][1] - ty) < RS[1] * 2.5).map(r => r[1][2]).sort((a, b) => a - b);
   const diam = near.length ? 2 * Math.sqrt(near[near.length >> 1] / Math.PI) : 0.5 * RS[1] / 1.3;
@@ -3417,6 +3440,7 @@ function setup() {
   sp.onchange = () => { ps.placeholder = POS[sp.value] || ''; };
   showH();
   if (MYP && !LOCAL) clipMarkCard();
+  if (MYP) { V.insertAdjacentHTML('beforeend', `<button class="btn w g" id="jtr" style="margin-top:24px">How Jamoja works</button>`); document.getElementById('jtr').onclick = () => showTour(true); }
   if (MYP && !LOCAL) { V.insertAdjacentHTML('beforeend', `<button class="btn w g" id="so" style="margin-top:24px">Sign out</button>`); document.getElementById('so').onclick = async () => { await auth.signOut(); toast('Signed out.'); go('#/'); }; }
   let avBytes = null, avSrc = p.avatar ? storage.url(p.avatar) : null;
   const setAv = bytes => { avBytes = bytes; document.getElementById('avp').innerHTML = `<img class="avi" src="${URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' }))}" alt="" style="width:72px;height:72px">`; document.querySelector('label[for=avf]').textContent = 'Change photo'; document.getElementById('avadj').hidden = false; document.getElementById('avh').textContent = MYP ? 'Saving your photo…' : 'Looks good. Tap Save profile at the bottom to keep it.'; if (MYP) savePhotoNow(); };
