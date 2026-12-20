@@ -128,7 +128,7 @@ export function record(opts = {}) {
     const sb = { on: false, home: 'HOME', away: 'AWAY', h: 0, a: 0, events: [] };
     try { const last = JSON.parse(localStorage.getItem('jm.sbnames') || 'null'); if (last) { sb.home = last.home || sb.home; sb.away = last.away || sb.away; } } catch (e) { /* private mode */ }
     const sbDraw = () => { $('sbH').textContent = sb.h; $('sbA').textContent = sb.a; el.querySelector('[data-name="h"]').textContent = sb.home; el.querySelector('[data-name="a"]').textContent = sb.away; $('sbBtn').textContent = sb.on ? 'Hide score' : 'Scoreboard'; };
-    const addPts = (team, pts) => { sb[team] = Math.max(0, sb[team] + pts); sb.events.push({ t: +total.toFixed(1), team, pts }); sbDraw(); $('sbPop').hidden = true; try { navigator.vibrate && navigator.vibrate(20); } catch (e) { /* none */ } };
+    const addPts = (team, pts) => { sb[team] = Math.max(0, sb[team] + pts); sb.events.push({ t: +total.toFixed(1), team, pts }); sbDraw(); try { opts.onScore && opts.onScore({ home: sb.home, away: sb.away, h: sb.h, a: sb.a, events: sb.events.slice() }); } catch (e) { /* saving is best effort */ } $('sbPop').hidden = true; try { navigator.vibrate && navigator.vibrate(20); } catch (e) { /* none */ } };
     $('sbBtn').onclick = () => { sb.on = !sb.on; $('sbBoard').hidden = !sb.on; $('sbPop').hidden = true; $('rh').style.visibility = sb.on ? 'hidden' : ''; const tl = el.querySelector('.rtitle'); if (tl) tl.style.visibility = sb.on ? 'hidden' : ''; sbDraw(); };
     $('sbBoard').addEventListener('click', ev => {
       const nm = ev.target.closest('[data-name]');
