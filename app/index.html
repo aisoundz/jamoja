@@ -527,20 +527,22 @@ h2{margin:var(--s5) 0 var(--s3)}
 @media (orientation:landscape) and (max-height:520px){.rflip{top:auto;bottom:calc(84px + env(safe-area-inset-bottom));left:calc(12px + env(safe-area-inset-left));right:auto}.sbd-btn{top:auto;bottom:calc(138px + env(safe-area-inset-bottom));left:calc(12px + env(safe-area-inset-left));right:auto}.rhint{max-width:60%;font-size:13px}#bk{right:calc(14px + env(safe-area-inset-right))!important}.sbd-q{bottom:calc(64px + env(safe-area-inset-bottom));padding:4px 8px;font-size:13px;gap:6px}.sbd-q button{min-height:38px;font-size:14px}.sbd{top:calc(env(safe-area-inset-top) + 56px);transform:scale(.85);transform-origin:top left}.rtop,.rtitle{padding-left:env(safe-area-inset-left)}.rhint{margin-left:calc(16px + env(safe-area-inset-left));max-width:50%;box-sizing:border-box;font-size:13px;padding:6px 10px}}
 .jt{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.78);display:flex;align-items:flex-end;justify-content:center;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}.jt-card{position:relative;width:100%;max-width:420px;background:#141416;border:1px solid #2a2a2e;border-radius:22px;padding:16px 18px 18px;color:#fff}.jt-x{position:absolute;top:10px;right:12px;background:none;border:0;color:#aaa;font:600 14px Inter,system-ui,sans-serif;padding:8px}.jt-img{display:block;width:100%;height:auto;max-height:42vh;object-fit:cover;object-position:top;border-radius:14px;margin-top:28px;background:#000}.jt-dots{display:flex;gap:6px;justify-content:center;margin:14px 0 6px}.jt-dots i{width:7px;height:7px;border-radius:50%;background:#444}.jt-dots i.on{background:var(--o);width:20px;border-radius:4px}.jt-h{font:28px/1.1 var(--hd);margin:8px 0 6px;text-transform:uppercase}.jt-p{color:#bbb;margin:0 0 16px;font-size:15px;line-height:1.4}.jt-btns{display:flex;gap:10px}.jt-btns .btn{flex:1}
 .hlp{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 96px);z-index:150;display:flex;align-items:center;gap:8px;background:#141416;border:1px solid var(--o);color:#fff;border-radius:999px;padding:10px 16px;font:700 14px Inter,system-ui,sans-serif;text-decoration:none;white-space:nowrap;box-shadow:0 6px 20px #000a}.hlp i{width:14px;height:14px;border-radius:50%;border:2px solid var(--o);border-top-color:transparent;animation:hlspin .8s linear infinite}@keyframes hlspin{to{transform:rotate(360deg)}}
+.rvoice{position:absolute;top:calc(env(safe-area-inset-top) + 264px);right:12px;z-index:5;min-height:44px;padding:0 14px;border-radius:999px;border:0;background:rgba(0,0,0,.6);color:#fff;font:700 15px Inter,system-ui,sans-serif}.rvoice.on{background:var(--o)}
+@media (orientation:landscape) and (max-height:520px){.rvoice{top:auto;bottom:calc(192px + env(safe-area-inset-bottom));left:calc(12px + env(safe-area-inset-left));right:auto}}
 </style>
 </head>
 <body>
 <header class="top"><a class="logo" href="#/" aria-label="Jamoja home">JAM<i></i>JA</a><div class="tr" id="tr"></div></header>
 <nav class="bn" id="nav" hidden aria-label="Main"></nav>
 <main id="view" aria-live="polite"><p class="mu">Loading…</p></main>
-<script>window.JM_V='20261221d';
+<script>window.JM_V='20261221e';
 // Safety net: if the app has not started in 10 s (a stale or failed file), offer a clean reload instead of "Loading…" forever.
 window.addEventListener('error', e => { window.JM_ERR = (e && e.message) || 'error'; }, true);
 setTimeout(() => { if (window.JM_BOOTED) return; const v = document.getElementById('view'); if (!v) return;
   v.innerHTML = '<div style="text-align:center;padding:40px 16px"><p style="font-size:17px;margin:0 0 6px">Jamoja is taking too long to start.</p><p class="mu" style="margin:0 0 16px;font-size:14px">' + (window.JM_ERR ? 'Something did not load right.' : 'Your connection may be slow.') + '</p><button class="btn" id="jmreload" style="min-width:200px">Tap to reload</button></div>';
   document.getElementById('jmreload').onclick = () => { const u = new URL(location.href); u.searchParams.set('r', Date.now()); location.replace(u.href); };
 }, 10000);</script>
-<script src="vendor/supabase.js?v=20261221d"></script>
-<script type="module" src="app.js?v=20261221d"></script>
+<script src="vendor/supabase.js?v=20261221e"></script>
+<script type="module" src="app.js?v=20261221e"></script>
 </body>
 </html>

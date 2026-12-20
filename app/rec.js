@@ -30,7 +30,7 @@ export function record(opts = {}) {
     el.className = 'rec';
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Film in Jamoja');
     el.innerHTML = `<video playsinline muted autoplay></video>
-      <button class="rx" id="rx" aria-label="Exit">✕</button><button class="rflip" id="rflip" type="button" aria-label="Flip camera">⟲ Flip</button><button class="sbd-btn" id="sbBtn" type="button">Scoreboard</button>
+      <button class="rx" id="rx" aria-label="Exit">✕</button><button class="rflip" id="rflip" type="button" aria-label="Flip camera">⟲ Flip</button><button class="sbd-btn" id="sbBtn" type="button">Scoreboard</button><button class="rvoice" id="rvc" type="button" hidden>🎙 Voice</button>
       <div class="sbd" id="sbBoard" hidden><div class="sbd-t" data-team="h"><b class="sbd-n" data-name="h">HOME</b><b class="sbd-s" id="sbH">0</b></div><span class="sbd-c" id="sbClk">0:00</span><div class="sbd-t" data-team="a"><b class="sbd-s" id="sbA">0</b><b class="sbd-n" data-name="a">AWAY</b></div></div>
       <div class="sbd-pop" id="sbPop" hidden></div><div class="sbd-q" id="sbQ" hidden></div>
       <div class="rtop"><span class="rdot" id="rdot"></span><b id="rt">0:00</b><span id="rst" class="mu">Ready</span></div>
@@ -48,7 +48,7 @@ export function record(opts = {}) {
     document.documentElement.style.overflow = 'hidden';
     const vid = el.querySelector('video'), $ = id => el.querySelector('#' + id);
     let sampler = 0;
-    const close = () => { clearInterval(sampler); el.remove(); document.documentElement.style.overflow = ''; };
+    const close = () => { clearInterval(sampler); try { VC.stop(); } catch (e) { /* not started */ } el.remove(); document.documentElement.style.overflow = ''; };
     let stream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: opts.live ? 960 : 1280 }, height: { ideal: opts.live ? 540 : 720 }, frameRate: { ideal: 30 } }, audio: true });
@@ -201,6 +201,35 @@ export function record(opts = {}) {
     };
     $('pz').onclick = () => { if (!recording()) return; after = 'pause'; $('pz').hidden = true; rec.stop(); };
     $('bk').onclick = () => { if (!recording()) return; mark('tap'); $('rh').hidden = true; };
+    // ---------- Voice (test): say "Bucket", "Home two", "Away three", "Free throw home", "Undo", "End game". Uses the phone's own speech recognition (free).
+    var VC = { on: false, rec: null, stop() { this.on = false; try { this.rec && this.rec.stop(); } catch (e) { /* idle */ } } };
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (SR) $('rvc').hidden = false;
+    const NUM = { one: 1, won: 1, '1': 1, two: 2, to: 2, too: 2, '2': 2, three: 3, tree: 3, free: 3, '3': 3 };
+    const heard = (txt, did) => { const f = $('rf'); f.textContent = did ? did : `Heard "${txt}"`; f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); };
+    const voiceCmd = raw => {
+      const t = ' ' + raw.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ') + ' ';
+      const team = w => { const h = sb.home.toLowerCase(), a = sb.away.toLowerCase(); if (/ home /.test(w) || (h !== 'home' && w.includes(' ' + h + ' '))) return 'h'; if (/ away /.test(w) || (a !== 'away' && w.includes(' ' + a + ' '))) return 'a'; return null; };
+      if (/ end (the )?game /.test(t)) { $('rs').click(); heard(raw, $('rs').dataset.sure ? 'Say "end game" again to stop' : 'Ending…'); return; }
+      if (/ undo /.test(t)) { const e = sb.events.pop(); if (e) { sb[e.team] = Math.max(0, sb[e.team] - e.pts); sbDraw(); try { opts.onScore && opts.onScore({ home: sb.home, away: sb.away, h: sb.h, a: sb.a, events: sb.events.slice() }); } catch (x) { /* best effort */ } heard(raw, 'Undone'); } else heard(raw, 'Nothing to undo'); return; }
+      const tm = team(t);
+      if (tm && / free throw /.test(t)) { if (!sb.on) $('sbBtn').click(); addPts(tm, 1); heard(raw, `+1 ${tm === 'h' ? sb.home : sb.away}`); return; }
+      if (tm) { const m = Object.keys(NUM).find(k => t.includes(' ' + k + ' ') && !(k === 'free' && / free throw /.test(t))); const n = m ? NUM[m] : 2; if (!sb.on) $('sbBtn').click(); addPts(tm, n); heard(raw, `+${n} ${tm === 'h' ? sb.home : sb.away}`); return; }
+      if (/ (bucket|buckets|basket) /.test(t)) { if (recording()) { mark('voice'); heard(raw, 'Play saved'); } else heard(raw, 'Start filming first'); return; }
+      // anything else (crowd, talking) is ignored, so nothing flashes over the court
+    };
+    const vStart = () => {
+      const rc = new SR(); VC.rec = rc; rc.lang = 'en-US'; rc.continuous = true; rc.interimResults = false;
+      rc.onresult = ev => { for (let i = ev.resultIndex; i < ev.results.length; i++) if (ev.results[i].isFinal) voiceCmd(ev.results[i][0].transcript); };
+      rc.onerror = ev => { if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') { VC.on = false; $('rvc').classList.remove('on'); $('rvc').textContent = '🎙 Voice'; heard('', 'Voice needs microphone permission'); } };
+      rc.onend = () => { if (VC.on) setTimeout(() => { if (VC.on) try { vStart(); } catch (e) { /* retry next time */ } }, 250); }; // phones stop listening after a pause: start again
+      try { rc.start(); } catch (e) { console.warn('voice start failed', e); }
+    };
+    $('rvc').onclick = () => {
+      if (VC.on) { VC.stop(); $('rvc').classList.remove('on'); $('rvc').textContent = '🎙 Voice'; return; }
+      VC.on = true; $('rvc').classList.add('on'); $('rvc').textContent = '🎙 Listening'; vStart();
+      heard('', 'Say "Home two", "Away three", "Bucket", "Undo"');
+    };
     const stopThen = what => { after = what; if (recording()) rec.stop(); else if (what === 'finish') finish(); else discard(); };
     $('rs').onclick = () => {
       const b = $('rs');
