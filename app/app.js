@@ -1,7 +1,8 @@
-import * as E from './engine.js?v=20261222a';
-import * as R from './rec.js?v=20261222a';
-import { channel, rooms, battles, drills, auth, profiles, games, players, highlights, fires, posts, postFires, follows, comments, profileViews, notes, pushSubs, dms, blocks, rsvps, courts, live, nextUp, events, stories, ratings, storage, mode, ready } from './db.js?v=20261222a';
-import { PRO_LINK } from './config.js?v=20261222a';
+import * as E from './engine.js?v=20261226a';
+import * as R from './rec.js?v=20261226a';
+import { camera } from './cam.js?v=20261226a';
+import { channel, rooms, battles, drills, auth, profiles, games, players, highlights, fires, posts, postFires, follows, comments, profileViews, notes, pushSubs, dms, blocks, rsvps, courts, live, nextUp, events, stories, ratings, storage, mode, ready } from './db.js?v=20261226a';
+import { PRO_LINK } from './config.js?v=20261226a';
 const LEVELS = ['Recreation', 'High school', 'College', 'Pro'];
 const LV = { Recreation: 'REC', 'High school': 'HS', College: 'COLLEGE', Pro: 'PRO' };
 const lvBadge = p => p && p.level ? `<span class="lv">${LV[p.level]}</span>` : '';
@@ -26,7 +27,7 @@ async function toJpeg(file, max = 1440) {
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
   return new Promise(r => c.toBlob(b => b.arrayBuffer().then(a => r(new Uint8Array(a))), 'image/jpeg', 0.85));
 }
-const APP_V = '20261222a';
+const APP_V = '20261226a';
 // Moving from biz.higherthan7.com/jamoja to jamoja.io: the old address hands over this phone's Jamoja settings
 // (levels, program, rim spots, goals) in ?carry=. Logins don't move: people sign in once more.
 try { const cq = new URLSearchParams(location.search).get('carry'); if (cq) { const o = JSON.parse(decodeURIComponent(escape(atob(cq)))); for (const k in o) if (/^jm\./.test(k) && typeof o[k] === 'string' && localStorage.getItem(k) == null) localStorage.setItem(k, o[k]); history.replaceState(null, '', location.pathname + location.hash); } } catch (e) { /* nothing to carry */ }
@@ -189,6 +190,8 @@ function sharePost(x, link) {
 const V = document.getElementById('view'), TR = document.getElementById('tr');
 const LOCAL = mode === 'local';
 const track = (n, p) => events.log(n, p);
+const camLog = where => p => track('cam_problem', { where, ...p, sa: STANDALONE() }); // so a dead camera shows up in the logs
+const EMPTY_VID = 20000; // a recording smaller than this has no picture in it
 window.jmTrack = track; // rec.js uses this
 // Count shares wherever they happen.
 if (navigator.share) { const _share = navigator.share.bind(navigator); navigator.share = d => { const r = (location.hash.split('?')[0].split('/')[1]) || 'home'; track(d && d.files ? 'share_clip' : r === 'p' ? 'share_post' : r === 'u' ? 'share_profile' : r === 'g' ? 'share_run' : 'share_link', { route: r }); return _share(d); }; }
@@ -1725,7 +1728,7 @@ async function playBeat(lvl, mine) {
   track('beat_start', { lvl });
   let logo = null; try { logo = await imgOf(await jmMark()); } catch (e) { /* no logo */ }
   const { beatGame } = await import('./beat.js?v=' + APP_V);
-  const r = await beatGame({ lvl, ac, seed: dayNum() * 10 + ['rookie', 'pro', 'legend'].indexOf(lvl), logo, test: /[?&]mock=1/.test(location.search) });
+  const r = await beatGame({ lvl, ac, log: camLog('beat'), seed: dayNum() * 10 + ['rookie', 'pro', 'legend'].indexOf(lvl), logo, test: /[?&]mock=1/.test(location.search) });
   if (!r) return beatPage();
   const d = drillById('bt-' + lvl); let saved = '';
   try { await drills.add({ drill_id: d.id, makes: r.score, attempts: r.total, secs: r.secs, level: lvl, place: myCourt() || null }); } catch (e) { saved = 'Could not save: ' + esc(e.message); }
@@ -1754,33 +1757,35 @@ function sessionRun({ plan, goal, lvl, weak, rs }) {
   const gstore = () => { try { const x = JSON.parse(localStorage.getItem('jm.goal') || 'null'); return x && x.day === dayKey() && x.goal === goal ? x : { day: dayKey(), goal, made: 0 }; } catch (e) { return { day: dayKey(), goal, made: 0 }; } };
   if (goal) made = gstore().made;
   const blocks = goal ? null : plan.map(([id, secs]) => ({ id, secs }));
-  const stopAll = () => { clearInterval(T); try { if (rec && rec.state !== 'inactive') rec.stop(); } catch (e) { /* stopped */ } if (stream) stream.getTracks().forEach(t => t.stop()); R.keepAwake(false); VO.stop(); };
+  const stopAll = () => { clearInterval(T); try { if (rec && rec.state !== 'inactive') rec.stop(); } catch (e) { /* stopped */ } CAM.stop(); R.keepAwake(false); VO.stop(); };
   const kill = () => { stopAll(); removeEventListener('beforeunload', guard); removeEventListener('resize', onRz); results.forEach(r => { try { r.url && URL.revokeObjectURL(r.url); } catch (e) { /* gone */ } }); el.remove(); document.documentElement.style.overflow = ''; }; LIVE_OV.add(kill);
   const mmss = s => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.max(0, s) % 60).padStart(2, '0')}`;
   el.innerHTML = `<div class="rv-top"><b>${ic('cam')} Today's session</b><button class="rv-x" data-x aria-label="Close">✕</button></div>
     <div class="cam-vw"><video playsinline muted autoplay></video><div class="cam-ring" hidden></div>
       <div class="ss-hud" hidden><div class="ss-bl"></div><div class="ss-sp"></div><div class="dr-big ss-t"></div><div class="ss-nx"></div></div></div>
     <div class="cam-p"><p class="cam-msg">Prop your phone where it sees the whole hoop and net, about 4 to 6 steps back. ${rim ? 'Your rim spot from last time is marked. Tap the rim again if the phone moved.' : 'Then <b>tap the rim</b> on the screen.'}</p>${voChip()}
-    <div class="rv-nav"><button class="btn" data-go ${rim ? '' : 'disabled'}>Start session</button></div></div><div class="ss-scan" aria-hidden="true"></div>`;
+    <div class="rv-nav"><button class="btn" data-go disabled>Start session</button></div></div><div class="ss-scan" aria-hidden="true"></div>`;
   const v = el.querySelector('video'), msg = () => el.querySelector('.cam-msg'), scanHost = el.querySelector('.ss-scan');
-  (async () => { try { const s0 = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }, audio: false }); if (!el.isConnected) { s0.getTracks().forEach(t => t.stop()); return; } stream = s0; v.srcObject = stream; try { await v.play(); } catch (e2) { /* autoplay */ } }
-    catch (e) { const m = msg(); if (m) m.textContent = 'Jamoja needs the camera to run your session. Allow camera access in your browser settings, then try again.'; } })();
+  const goBtn = () => { const b = el.querySelector('[data-go]'); if (b && st === 'setup') b.disabled = !(rim && CAM.ok); };
+  const CAM = camera({ v, host: el.querySelector('.cam-vw'), video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }, log: camLog('session'), quiet: () => st === 'counting' || st === 'done',
+    onReady: x => { stream = x; ringAt(); goBtn(); }, onLost: () => { goBtn(); if (st === 'run' || st === 'rest') VO.say('The camera stopped. Check your phone.', true); } });
   const guard = e => { if (st === 'run' || st === 'rest' || st === 'counting') { e.preventDefault(); e.returnValue = ''; } }; addEventListener('beforeunload', guard);
   const onRz = () => ringAt(); addEventListener('resize', onRz);
   const ringAt = () => { if (!rim || !v.videoWidth) return; const r = v.getBoundingClientRect(), vw = v.videoWidth, vh = v.videoHeight, sc = Math.min(r.width / vw, r.height / vh), ox = (r.width - vw * sc) / 2, oy = (r.height - vh * sc) / 2; const ring = el.querySelector('.cam-ring'); ring.style.left = (ox + rim.x * vw * sc) + 'px'; ring.style.top = (oy + rim.y * vh * sc) + 'px'; ring.hidden = false; };
-  v.addEventListener('loadedmetadata', ringAt);
+  v.addEventListener('loadedmetadata', ringAt); CAM.open();
   el.querySelector('.cam-vw').addEventListener('pointerup', ev => {
     if (st !== 'setup' || !v.videoWidth || ev.target.closest('button')) return;
     const r = v.getBoundingClientRect(), vw = v.videoWidth, vh = v.videoHeight, sc = Math.min(r.width / vw, r.height / vh), ox = (r.width - vw * sc) / 2, oy = (r.height - vh * sc) / 2;
     const nx = (ev.clientX - r.left - ox) / (vw * sc), ny = (ev.clientY - r.top - oy) / (vh * sc); if (nx < 0 || nx > 1 || ny < 0 || ny > 1) return;
     rim = { x: nx, y: ny }; try { localStorage.setItem(rimKey, JSON.stringify(rim)); } catch (e) { /* private */ } ringAt();
-    msg().innerHTML = 'Rim locked. Check the whole net is in view, then tap <b>Start session</b>.'; el.querySelector('[data-go]').disabled = false;
+    msg().innerHTML = 'Rim locked. Check the whole net is in view, then tap <b>Start session</b>.'; goBtn();
   });
   const hud = (o) => { const h = el.querySelector('.ss-hud'); if (o.bl != null) h.querySelector('.ss-bl').textContent = o.bl; if (o.sp != null) h.querySelector('.ss-sp').textContent = o.sp; if (o.t != null) h.querySelector('.ss-t').textContent = o.t; if (o.nx != null) h.querySelector('.ss-nx').textContent = o.nx; };
   // Count a finished block from its video in the background, then save it.
   const countBlock = (id, blob, secs, n, cl) => { queue = queue.then(async () => {
     const url = URL.createObjectURL(blob); let shots = [];
-    try { shots = SFAST && /[?&]fakeshots=1/.test(location.search) ? Array.from({ length: 12 }, (_, k) => ({ t: k * secs / 12 / (SFAST ? 30 : 1), made: k % 3 !== 0 })) : await Promise.race([scanShots(url, rim, 1, null, scanHost), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), (secs * 0.75 + 45) * 1000))]) || []; } catch (e) { shots = null; } // fakeshots: test mode only. The timeout stops a stalled count from hanging the session.
+    if (!SFAST && (!blob || blob.size < EMPTY_VID)) { shots = null; track('cam_problem', { where: 'session', why: 'empty', size: blob ? blob.size : 0 }); } // no picture was recorded: nothing to study
+    else try { shots = SFAST && /[?&]fakeshots=1/.test(location.search) ? Array.from({ length: 12 }, (_, k) => ({ t: k * secs / 12 / (SFAST ? 30 : 1), made: k % 3 !== 0 })) : await Promise.race([scanShots(url, rim, 1, null, scanHost), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), (secs * 0.75 + 45) * 1000))]) || []; } catch (e) { shots = null; } // fakeshots: test mode only. The timeout stops a stalled count from hanging the session.
     const mk = shots ? shots.filter(x => x.made).length : 0, at = shots ? shots.length : 0;
     const res = { id, mk, at, secs, ok: !!shots, blob, url, n };
     results.push(res);
@@ -1800,7 +1805,7 @@ function sessionRun({ plan, goal, lvl, weak, rs }) {
   const startRec = () => { buf = []; type = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp8,opus', 'video/webm'].find(x => window.MediaRecorder && MediaRecorder.isTypeSupported(x)) || '';
     try { rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 500000, audioBitsPerSecond: 32000 }); } catch (e) { rec = new MediaRecorder(stream); } // ~4 MB a minute: a 10-minute block stays under the upload limit
     rec.ondataavailable = ev => { if (ev.data && ev.data.size) buf.push(ev.data); }; rec.start(1000); };
-  const stopRec = () => new Promise(ok => { if (!rec || rec.state === 'inactive') return ok(null); const ty = rec.mimeType || type || 'video/webm'; rec.onstop = () => ok(new Blob(buf, { type: ty })); rec.stop(); });
+  const stopRec = () => new Promise(ok => { if (!rec) return ok(null); if (rec.state === 'inactive') return ok(new Blob(buf, { type: type || 'video/mp4' })); const ty = rec.mimeType || type || 'video/webm'; rec.onstop = () => ok(new Blob(buf, { type: ty })); rec.stop(); });
   const name = id => drillById(id).name.replace('Session: ', '');
   // Run one block: record, call spots on schedule, run the clock. Make goals repeat 5-minute sets until the goal is counted.
   const runBlock = () => {
@@ -1829,7 +1834,7 @@ function sessionRun({ plan, goal, lvl, weak, rs }) {
   };
   const end = async () => {
     if (st === 'counting' || st === 'done') return; st = 'counting'; clearInterval(T); if (rec && rec.state !== 'inactive') { const blob = await stopRec(); const id = goal ? 's-goal' : blocks[Math.min(bi, blocks.length - 1)].id; const secs = Math.round((Date.now() - t0) / 1000); if (secs > 20) countBlock(id, blob, secs, setN || bi + 1, calls.slice()); }
-    if (stream) stream.getTracks().forEach(t => t.stop()); R.keepAwake(false);
+    CAM.stop(); R.keepAwake(false);
     VO.say(VO.m === 'hype' ? "That's the session. Let's go to the tape." : 'Session done. Counting your last block.', true);
     el.querySelector('.cam-vw').hidden = true;
     el.querySelector('.cam-p').innerHTML = `<div class="ss-res"></div>`; drawResults();
@@ -1855,7 +1860,7 @@ function sessionRun({ plan, goal, lvl, weak, rs }) {
     if (b.dataset.card !== undefined) { const mk = results.reduce((a, r) => a + r.mk, 0), at = results.reduce((a, r) => a + r.at, 0); return shareCard({ id: 'session', name: goal ? `${goal} Make Goal` : "Today's Session", kind: 'shots', n: at }, mk, at, true, true); }
     if (b.dataset.end !== undefined) { if (!confirmIn(b)) return; return end(); }
     if (b.dataset.x !== undefined) { if ((st === 'run' || st === 'rest' || st === 'counting') && !confirmIn(b)) { const w = el.querySelector('.ss-wait'); if (w && st === 'counting') w.textContent = 'Leaving now skips the blocks still being counted.'; return; } LIVE_OV.delete(kill); kill(); return route(); }
-    if (b.dataset.go !== undefined && st === 'setup' && rim && stream) {
+    if (b.dataset.go !== undefined && st === 'setup' && rim && CAM.ok) {
       st = 'run'; R.keepAwake(true); el.classList.add('rec-only'); el.querySelector('.ss-hud').hidden = false; el.querySelector('.cam-ring').classList.add('live');
       el.querySelector('.cam-p').innerHTML = `<p class="cam-msg">Recording. Just play: the voice calls your spots and the clock runs itself.</p><div class="rv-nav"><button class="btn g" data-end>${goal ? 'Stop for now' : 'End session early'}</button></div>`;
       runBlock();
@@ -2033,7 +2038,7 @@ function camDrill(d, opt = {}) {
   const el = document.createElement('div'); el.className = 'rv dr cam'; document.body.append(el); document.documentElement.style.overflow = 'hidden';
   let stream = null, rec = null, buf = [], st = 'setup', rim = null, prev = null, makes = 0, att = 0, marks = [], t0 = 0, T = null, S = null, lastMake = -1e9, note = '', moved = 0, ev0 = 0, lastEv = -1e9, netBase = 0, aboveBase = 0, liveShots = [];
   const SHOTS_D = d.kind === 'shots', per = d.spots ? d.n / d.spots.length : 0, spot = () => d.spots ? d.spots[Math.min(d.spots.length - 1, Math.floor(att / per))] : '';
-  const stopAll = () => { clearInterval(T); clearInterval(S); try { if (rec && rec.state !== 'inactive') rec.stop(); } catch (e) { /* stopped */ } if (stream) stream.getTracks().forEach(t => t.stop()); R.keepAwake(false); };
+  const stopAll = () => { clearInterval(T); clearInterval(S); try { if (rec && rec.state !== 'inactive') rec.stop(); } catch (e) { /* stopped */ } CAM.stop(); R.keepAwake(false); };
   const kill = () => { stopAll(); VO.stop(); el.remove(); document.documentElement.style.overflow = ''; }; LIVE_OV.add(kill);
   let vRun = 0; const vSaid = {};
   const close = () => { LIVE_OV.delete(kill); kill(); if (opt.onClose) opt.onClose(); };
@@ -2045,10 +2050,10 @@ function camDrill(d, opt = {}) {
   const v = el.querySelector('video'), msg = el.querySelector('.cam-msg'), go = el.querySelector('[data-go]');
   const cv = document.createElement('canvas'); cv.width = 160; cv.height = 90; const cx = cv.getContext('2d', { willReadFrequently: true });
   let facing = 'environment';
-  const openCam = async () => {
-    try { if (stream) stream.getTracks().forEach(t => t.stop()); stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }, audio: true }); if (!el.isConnected) { stream.getTracks().forEach(t => t.stop()); return; } v.srcObject = stream; try { await v.play(); } catch (e2) { /* autoplay */ } }
-    catch (e) { msg.innerHTML = 'Jamoja needs the camera for this drill. Allow camera access in your browser settings, then try again.'; }
-  };
+  const goOk = () => { if (st === 'setup') go.disabled = !(rim && CAM.ok); };
+  const CAM = camera({ v, host: el.querySelector('.cam-vw'), video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }, audio: true, log: camLog(d.id), quiet: () => st === 'saving',
+    onReady: x => { stream = x; goOk(); }, onLost: () => { goOk(); if (st === 'run') { VO.say('The camera stopped.', true); finish(); } } }); // keep whatever was filmed before it stopped
+  const openCam = () => CAM.open(facing);
   openCam();
   const upv = el.querySelector('[data-upv]'); if (upv) upv.onchange = () => { const f = upv.files && upv.files[0]; if (!f) return; LIVE_OV.delete(kill); kill(); countFromVideo(d, f, opt); };
   // Flip between the back camera and the front (selfie) camera, so you can see yourself on screen. Only before you start.
@@ -2076,7 +2081,7 @@ function camDrill(d, opt = {}) {
     const nx = (ev.clientX - r.left - ox) / (vw * sc), ny = (ev.clientY - r.top - oy) / (vh * sc); if (nx < 0 || nx > 1 || ny < 0 || ny > 1) return;
     rim = { x: nx, y: ny }; const ring = el.querySelector('.cam-ring'); ring.style.left = (ev.clientX - r.left) + 'px'; ring.style.top = (ev.clientY - r.top) + 'px'; ring.hidden = false;
     setCrop();
-    msg.innerHTML = 'Rim locked. Tap <b>Start</b>, shoot, then tap <b>Done</b>. Jamoja counts every shot from the video.'; go.disabled = false;
+    msg.innerHTML = 'Rim locked. Tap <b>Start</b>, shoot, then tap <b>Done</b>. Jamoja counts every shot from the video.'; goOk();
   });
   const box = (x0, y0, w, h) => ({ x0: Math.max(0, Math.round(x0)), y0: Math.max(0, Math.round(y0)), x1: Math.min(160, Math.round(x0 + w)), y1: Math.min(90, Math.round(y0 + h)) });
   const diff = (a, b, q) => { let t = 0, n = 0; for (let y = q.y0; y < q.y1; y++) for (let x = q.x0; x < q.x1; x++) { const i = y * 160 + x; t += Math.abs(a[i] - b[i]); n++; } return n ? t / n : 0; };
@@ -2084,8 +2089,12 @@ function camDrill(d, opt = {}) {
     if (st !== 'run') return; st = 'saving'; clearInterval(T); clearInterval(S); VO.say(VO.m === 'hype' ? "That's time. Let's go to the tape." : 'Done. Counting your shots from the video.', true);
     el.querySelector('.cam-p').innerHTML = '<p class="cam-msg">Saving your score and proof video. This can take up to 30 seconds.</p>';
     const type = rec.mimeType || 'video/webm';
-    const blob = await new Promise(ok => { rec.onstop = () => ok(new Blob(buf, { type })); rec.stop(); });
-    stream.getTracks().forEach(t => t.stop()); R.keepAwake(false);
+    const blob = await new Promise(ok => { const out = () => ok(new Blob(buf, { type })); if (rec.state === 'inactive') return out(); rec.onstop = out; rec.stop(); });
+    CAM.stop(); R.keepAwake(false);
+    if (blob.size < EMPTY_VID) { // the phone sent no picture: don't score a drill nobody filmed
+      track('cam_problem', { where: d.id, why: 'empty', size: blob.size }); LIVE_OV.delete(kill); kill();
+      return camDrill(d, { ...opt, banner: '<b>That one did not record, so it was not scored.</b> Your camera sent no picture.' });
+    }
     const secs = Math.round((Date.now() - t0) / 1000), url = URL.createObjectURL(blob);
     // Film first, count after: study the whole recording frame by frame around the rim, then the player checks every shot.
     el.querySelector('.cam-p').innerHTML = '<div class="bar"><b class="rsb"></b></div><p class="cam-msg rst">Counting your shots from the video… keep this screen open.</p>';
@@ -2125,7 +2134,7 @@ function camDrill(d, opt = {}) {
     if (b.dataset.x !== undefined) { if (st === 'saving') return; if (st === 'run') { if (b.closest('.cam-p')) return finish(); if (!confirmIn(b)) return; } return close(); } // Done: count every shot from the recording; the X still asks before throwing a session away
     if (b.dataset.vo !== undefined) { VO.next(); b.outerHTML = voChip(); VO.say(VO.m === 'hype' ? 'Announcer on.' : VO.m === 'coach' ? 'Coach on.' : '', true); return; }
     if (b.dataset.tap !== undefined) { stopAll(); el.remove(); document.documentElement.style.overflow = ''; return opt.tapBackup(); }
-    if (b.dataset.go !== undefined && st === 'setup' && rim && stream) {
+    if (b.dataset.go !== undefined && st === 'setup' && rim && CAM.ok) {
       VO.say(voCall('start', { d, target: opt.target }), true);
       const types = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp8,opus', 'video/webm'], type = types.find(x => window.MediaRecorder && MediaRecorder.isTypeSupported(x));
       try { rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 800000, audioBitsPerSecond: 48000 }); /* ~6 MB a minute, so a long drill stays under the 50 MB upload limit */ } catch (err) { rec = new MediaRecorder(stream); }
@@ -2176,9 +2185,9 @@ function moveDemo(d) {
 function camReps(d, opt = {}) {
   track('reps_open', { d: d.id });
   const el = document.createElement('div'); el.className = 'rv dr cam reps'; document.body.append(el); document.documentElement.style.overflow = 'hidden';
-  let stream = null, st = 'setup', prev = null, reps = 0, t0 = 0, T = null, S = null, up = false, lowY = 0, highY = 99, lastRep = -1e9, cxs = 0, side = 0;
+  let cd = 0, st = 'setup', prev = null, reps = 0, t0 = 0, T = null, S = null, up = false, lowY = 0, highY = 99, lastRep = -1e9, cxs = 0, side = 0;
   const C = 2 * Math.PI * 88;
-  const stopAll = () => { clearInterval(T); clearInterval(S); if (stream) stream.getTracks().forEach(t => t.stop()); R.keepAwake(false); };
+  const stopAll = () => { clearInterval(T); clearInterval(S); clearInterval(cd); CAM.stop(); R.keepAwake(false); };
   const kill = () => { stopAll(); el.remove(); document.documentElement.style.overflow = ''; }; LIVE_OV.add(kill);
   const close = () => { LIVE_OV.delete(kill); kill(); if (opt.onClose) opt.onClose(); };
   el.innerHTML = `<div class="rv-top"><b>${esc(d.name)}</b><button class="rv-x" data-x aria-label="Close">✕</button></div>
@@ -2186,9 +2195,12 @@ function camReps(d, opt = {}) {
       <div class="rp-demo">${moveDemo(d)}<p class="dr-how">${esc(d.how)}</p><p class="mu" style="font-size:13px">Prop the phone at waist height, screen facing you. Stand 2 to 3 steps back so your whole body and the ball are in the picture.</p></div>
       <div class="rp-ring" hidden><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="88" class="rr-bg"/><circle cx="100" cy="100" r="88" class="rr-fg" style="stroke-dasharray:${C};stroke-dashoffset:0"/></svg><div class="rr-in"><div class="rr-n">0</div><div class="rr-t">0:30</div></div></div>
       <div class="rp-go" hidden></div></div>
-    <div class="cam-p"><div class="rv-nav"><button class="btn" data-go>Start · ${d.secs} sec</button></div>${opt.tapBackup ? '<button class="cam-alt" data-tap>No camera handy? Count with taps</button>' : ''}</div>`;
+    <div class="cam-p"><div class="rv-nav"><button class="btn" data-go disabled>Start · ${d.secs} sec</button></div>${opt.tapBackup ? '<button class="cam-alt" data-tap>No camera handy? Count with taps</button>' : ''}</div>`;
   const v = el.querySelector('video');
-  (async () => { try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'user' }, width: { ideal: 640 }, height: { ideal: 480 } }, audio: false }); v.srcObject = stream; } catch (e) { el.querySelector('.rp-demo').insertAdjacentHTML('beforeend', '<p class="mu">Allow camera access to have Jamoja count your reps.</p>'); } })();
+  const goB = el.querySelector('[data-go]');
+  const CAM = camera({ v, host: el.querySelector('.rp-stage'), video: { facingMode: { ideal: 'user' }, width: { ideal: 640 }, height: { ideal: 480 } }, log: camLog(d.id), quiet: () => st === 'done',
+    onReady: () => { if (st === 'setup') goB.disabled = false; }, onLost: () => { if (st === 'setup') goB.disabled = true; else if (st !== 'done') { st = 'done'; LIVE_OV.delete(kill); kill(); toast('The camera stopped, so that set was not scored.'); camReps(d, opt); } } });
+  CAM.open();
   const cv = document.createElement('canvas'); cv.width = 160; cv.height = 90; const cx = cv.getContext('2d', { willReadFrequently: true });
   const bump = () => { reps++; lastRep = performance.now(); const n = el.querySelector('.rr-n'); n.textContent = reps; n.classList.remove('pop'); void n.offsetWidth; n.classList.add('pop'); try { navigator.vibrate && navigator.vibrate(12); } catch (e) { /* none */ } };
   const finish = async () => {
@@ -2232,10 +2244,10 @@ function camReps(d, opt = {}) {
     if (b.dataset.tap !== undefined) { stopAll(); el.remove(); document.documentElement.style.overflow = ''; return opt.tapBackup(); }
     if (b.dataset.end !== undefined) return finish();
     if (b.dataset.go !== undefined && st === 'setup') {
-      if (!stream) return toast('Camera is not on yet.');
+      if (!CAM.ok) return toast('Camera is not on yet.');
       st = 'count'; el.querySelector('.rp-demo').hidden = true; el.querySelector('.cam-p').innerHTML = '';
       const go = el.querySelector('.rp-go'); go.hidden = false; let k = 3; go.textContent = k;
-      const iv = setInterval(() => { k--; if (k > 0) { go.textContent = k; return; } clearInterval(iv); go.textContent = 'GO'; setTimeout(() => { go.hidden = true; start(); }, 400); }, 800);
+      cd = setInterval(() => { k--; if (k > 0) { go.textContent = k; return; } clearInterval(cd); go.textContent = 'GO'; setTimeout(() => { if (st !== 'count' || !el.isConnected) return; go.hidden = true; start(); }, 400); }, 800);
     }
   });
 }
@@ -2419,7 +2431,7 @@ async function runAutoSpots(hs, btn, done, g) {
   if (busy) return; busy = true; R.keepAwake(true); btn.disabled = true; const t0 = Date.now();
   const say = t => { btn.textContent = t; };
   try {
-    const S = await import('./spot.js?v=20261222a');
+    const S = await import('./spot.js?v=20261226a');
     const shots = hs.filter(h => SHOTS.has(h.play_type || 'Bucket') && h.play_type !== 'Miss');
     const todo = shots.filter(h => h.shot_x == null);
     say('Opening clips…');
@@ -2445,7 +2457,7 @@ async function runAutoSpots(hs, btn, done, g) {
 }
 // Exact shot spots: tap the 4 paint corners on a frame, once per game (same camera). Every shot with a known shooter is remapped.
 async function calibrateCourt(g, hs, done) {
-  const S = await import('./spot.js?v=20261222a');
+  const S = await import('./spot.js?v=20261226a');
   const clip = hs.find(h => h.path); if (!clip) return toast('No clip to calibrate on.');
   const el = document.createElement('div'); el.className = 'rv'; document.body.append(el); document.documentElement.style.overflow = 'hidden';
   const names = ['Baseline, left corner of the paint', 'Baseline, right corner of the paint', 'Free throw line, right end', 'Free throw line, left end'];

@@ -1,3 +1,4 @@
+import { camera } from './cam.js?v=20261226a';
 // Beat Targets: a 45-second handles game. Targets pop up around your body on the beat of a Jamoja beat.
 // Hit each one with your dribbling hand as the ring closes. Body tracking (MediaPipe Pose, self-hosted in vendor/pose)
 // follows your wrists live, so the targets move with you. The whole screen is recorded as a ready-to-post Reel.
@@ -37,20 +38,20 @@ function makeBeat(ac, out, bpm) {
   };
 }
 
-export async function beatGame({ lvl = 'pro', seed = 1, logo = null, base = 'vendor/pose/', test = false, ac: ac0 = null }) {
+export async function beatGame({ lvl = 'pro', seed = 1, logo = null, base = 'vendor/pose/', test = false, ac: ac0 = null, log = () => {} }) {
   const L = LEVELS[lvl] || LEVELS.pro, R = rng(seed), q = 60 / L.bpm;
   const el = document.createElement('div'); el.className = 'bt'; document.body.append(el); document.documentElement.style.overflow = 'hidden';
   el.innerHTML = `<div class="bt-top"><b>🎯 Beat Targets</b><button class="bt-x" aria-label="Close">✕</button></div>
     <div class="bt-stage"><canvas></canvas><video playsinline muted autoplay></video><p class="bt-msg">Loading body tracking…</p></div>`;
   const cv = el.querySelector('canvas'), cx = cv.getContext('2d'), v = el.querySelector('video'), msgEl = el.querySelector('.bt-msg');
   const say = t => { msgEl.textContent = t; msgEl.hidden = !t; };
-  let stream = null, pose = null, ac = ac0, rec = null, raf = 0, stopped = false, resolveFn, lm = null, busy = false;
+  let CAM = null, stream = null, pose = null, ac = ac0, rec = null, raf = 0, stopped = false, resolveFn, lm = null, busy = false;
   const done = new Promise(r => { resolveFn = r; });
-  const cleanup = () => { stopped = true; cancelAnimationFrame(raf); try { rec && rec.state !== 'inactive' && rec.stop(); } catch (e) { /* stopped */ } if (stream) stream.getTracks().forEach(t => t.stop()); try { ac && ac.close(); } catch (e) { /* closed */ } try { pose && pose.close(); } catch (e) { /* closed */ } el.remove(); document.documentElement.style.overflow = ''; };
+  const cleanup = () => { stopped = true; cancelAnimationFrame(raf); try { rec && rec.state !== 'inactive' && rec.stop(); } catch (e) { /* stopped */ } if (CAM) CAM.stop(); try { ac && ac.close(); } catch (e) { /* closed */ } try { pose && pose.close(); } catch (e) { /* closed */ } el.remove(); document.documentElement.style.overflow = ''; };
   el.querySelector('.bt-x').onclick = () => { cleanup(); resolveFn(null); };
 
   try {
-    const [Pose] = await Promise.all([loadPose(base), (async () => { const s0 = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 720 }, height: { ideal: 1280 }, frameRate: { ideal: 30 } }, audio: false }); if (stopped) { s0.getTracks().forEach(t => t.stop()); return; } stream = s0; v.srcObject = stream; await v.play().catch(() => {}); })()]);
+    const [Pose] = await Promise.all([loadPose(base), new Promise((ok, no) => { CAM = camera({ v, host: el.querySelector('.bt-stage'), video: { facingMode: { ideal: 'user' }, width: { ideal: 720 }, height: { ideal: 1280 }, frameRate: { ideal: 30 } }, log, onReady: s0 => { stream = s0; ok(); } }); CAM.open().catch(no); })]);
     pose = new Pose({ locateFile: f => base + f });
     pose.setOptions({ modelComplexity: 0, smoothLandmarks: true, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
     pose.onResults(r => { lm = r.poseLandmarks || null; });
