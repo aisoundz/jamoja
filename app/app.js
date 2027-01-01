@@ -1,8 +1,8 @@
-import * as E from './engine.js?v=20270102i';
-import * as R from './rec.js?v=20270102i';
-import { camera } from './cam.js?v=20270102i';
-import { channel, rooms, battles, drills, auth, profiles, games, players, highlights, fires, posts, postFires, follows, comments, profileViews, notes, pushSubs, dms, blocks, rsvps, courts, live, nextUp, events, stories, books, ratings, storage, mode, ready } from './db.js?v=20270102i';
-import { PRO_LINK } from './config.js?v=20270102i';
+import * as E from './engine.js?v=20270102j';
+import * as R from './rec.js?v=20270102j';
+import { camera } from './cam.js?v=20270102j';
+import { channel, rooms, battles, drills, auth, profiles, games, players, highlights, fires, posts, postFires, follows, comments, profileViews, notes, pushSubs, dms, blocks, rsvps, courts, live, nextUp, events, stories, books, ratings, storage, mode, ready } from './db.js?v=20270102j';
+import { PRO_LINK } from './config.js?v=20270102j';
 const LEVELS = ['Recreation', 'High school', 'College', 'Pro'];
 const LV = { Recreation: 'REC', 'High school': 'HS', College: 'COLLEGE', Pro: 'PRO' };
 const lvBadge = p => p && p.level ? `<span class="lv">${LV[p.level]}</span>` : '';
@@ -27,7 +27,7 @@ async function toJpeg(file, max = 1440) {
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
   return new Promise(r => c.toBlob(b => b.arrayBuffer().then(a => r(new Uint8Array(a))), 'image/jpeg', 0.85));
 }
-const APP_V = '20270102i';
+const APP_V = '20270102j';
 // Moving from biz.higherthan7.com/jamoja to jamoja.io: the old address hands over this phone's Jamoja settings
 // (levels, program, rim spots, goals) in ?carry=. Logins don't move: people sign in once more.
 try { const cq = new URLSearchParams(location.search).get('carry'); if (cq) { const o = JSON.parse(decodeURIComponent(escape(atob(cq)))); for (const k in o) if (/^jm\./.test(k) && typeof o[k] === 'string' && localStorage.getItem(k) == null) localStorage.setItem(k, o[k]); history.replaceState(null, '', location.pathname + location.hash); } } catch (e) { /* nothing to carry */ }
@@ -1434,13 +1434,26 @@ async function courtDrills(box, place) {
 
 // ---------- The voice: the phone's own speech calls makes, streaks and the clock. Free, nothing to download.
 // Coach teaches. Announcer calls it like a broadcast. Your recorded voice replaces these lines later.
+// Workout music: Jamoja Beats loop under the workout and dip when the coach talks.
+const WOM = {
+  a: null,
+  get id() { try { return localStorage.getItem('jm.wom') || 'warmup'; } catch (e) { return 'warmup'; } },
+  set id(v) { try { localStorage.setItem('jm.wom', v); } catch (e) { /* private */ } },
+  el() { if (!WOM.a) { WOM.a = new Audio(); WOM.a.loop = true; WOM.a.preload = 'auto'; WOM.a.volume = 0.35; } return WOM.a; },
+  unlock() { const a = WOM.el(); if (WOM.id === 'off') return; if (!a.src) a.src = `beats/${WOM.id}.m4a?v=1`; a.muted = true; a.play().then(() => { a.pause(); a.muted = false; }).catch(() => { a.muted = false; }); },
+  play() { const id = WOM.id, a = WOM.el(); if (id === 'off') return WOM.stop(); const src = `beats/${id}.m4a?v=1`; if (!a.src.endsWith(src)) a.src = src; a.volume = 0.35; a.play().catch(() => {}); },
+  stop() { if (WOM.a) WOM.a.pause(); },
+  duck() { if (!WOM.a || WOM.a.paused) return; WOM.a.volume = 0.1; clearTimeout(WOM.t); WOM.t = setTimeout(() => { if (WOM.a) WOM.a.volume = 0.35; }, 2600); },
+  next() { const o = ['warmup', 'clutch', 'bounce', 'courtside', 'morning-run', 'next-up', 'off'], v = o[(o.indexOf(WOM.id) + 1) % o.length]; WOM.id = v; return v; },
+  label() { const n = { warmup: 'Warmup', clutch: 'Clutch', bounce: 'Bounce', courtside: 'Courtside', 'morning-run': 'Morning Run', 'next-up': 'Next Up' }[WOM.id]; return n ? '🎵 ' + n : '🔇 No music'; },
+};
 const VO = {
   get m() { try { return localStorage.getItem('jm.voice') || 'coach'; } catch (e) { return 'coach'; } },
   next() { const o = ['coach', 'hype', 'off'], m = o[(o.indexOf(VO.m) + 1) % 3]; try { localStorage.setItem('jm.voice', m); } catch (e) { /* private mode */ } track('voice_mode', { m }); return m; },
-  say(t, cut) { if (!t || VO.m === 'off' || !window.speechSynthesis) return; try { if (cut) speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'en-US'; u.rate = VO.m === 'hype' ? 1.12 : 1.02; u.pitch = VO.m === 'hype' ? 0.85 : 1; speechSynthesis.speak(u); } catch (e) { /* no speech */ } },
+  say(t, cut) { if (!t || VO.m === 'off' || !window.speechSynthesis) return; WOM.duck(); try { if (cut) speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'en-US'; u.rate = VO.m === 'hype' ? 1.12 : 1.02; u.pitch = VO.m === 'hype' ? 0.85 : 1; speechSynthesis.speak(u); } catch (e) { /* no speech */ } },
   stop() { try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) { /* none */ } },
 };
-document.addEventListener('click', e => { if (!e.target.closest || !e.target.closest('a[href*="?go=1"], .wo-go, [data-again]')) return; try { if (window.speechSynthesis) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } } catch (x) { /* no voice */ } }, true);
+document.addEventListener('click', e => { if (!e.target.closest || !e.target.closest('a[href*="?go=1"], .wo-go, [data-again]')) return; WOM.unlock(); try { if (window.speechSynthesis) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } } catch (x) { /* no voice */ } }, true);
 const voChip = () => `<button class="vo-c" data-vo type="button">${VO.m === 'off' ? '🔇 Voice off' : VO.m === 'hype' ? '🎙️ Announcer voice' : '🔊 Coach voice'} <span class="mu">· tap to change</span></button>`;
 const voName = () => { const n = ((MYP && MYP.name) || '').trim().split(/\s+/); return n.length > 1 ? n[n.length - 1] : n[0] || 'The shooter'; };
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -1923,7 +1936,6 @@ async function woToday(box, rs) {
   box.innerHTML = `<div class="card wo-today"><div class="wo-th"><span class="wo-day">TODAY · JOURNEY DAY ${st.day} OF 90</span><span class="wo-stk">🔥 ${st.streak}</span></div>
     <b class="wo-tn">${esc(w.name)}</b><span class="mu">${sub}</span>
     ${st.doneToday ? '' : st.day > J_FREE && !(await hasBook()) ? `<a class="btn w" href="#/journey">🔒 Unlock Day ${st.day} with your book code</a>` : `<a class="btn w" href="#/workout/${w.id}?go=1">Start Day ${st.day}</a>`}
-    <a class="wo-court" href="#/session"><span>🏀</span><span><b>Court time</b><span class="mu">Today's shooting or handles session · 15, 30 or 60 min · keeps your streak too</span></span><span>›</span></a>
     ${dots}<div class="wo-tf"><span class="mu">Get in Game Shape · ${st.day <= 28 ? 'Foundation' : st.day <= 56 ? 'Build' : st.day <= 84 ? 'Peak' : 'Finals Week'}</span><a href="#/journey">See your Journey ›</a></div>
     <a class="wo-tf2" href="#/workouts">No court and no room to run? Home workouts ›</a></div>`;
 }
@@ -1952,11 +1964,20 @@ async function journeyPage() {
   V.innerHTML = `<h1>Journey</h1><p class="mu" style="margin-top:-4px">90 days to get in game shape. One step a day. Home workouts move you forward, court sessions keep your streak alive.</p>
     ${own ? '' : `<button class="card bdl j-unl" data-unl>📖 <b>Have the book?</b><span class="mu">Days 1 to ${J_FREE} are free. Enter your book code to unlock all 90 ›</span></button>`}
     <div class="j-stats"><div><b>🔥 ${st.streak}</b><span>day streak</span></div><div><b>${cur}</b><span>of 90 days</span></div><div><b>⚡ ${st.pts}</b><span>workout points</span></div></div>
-    ${ME ? '' : '<a class="card bdl" href="#/login?mode=up&next=%23%2Fjourney">Sign up free to save your Journey ›</a>'}
+    ${ME ? (st.total ? '<button class="btn w j-post" data-jpost>📸 Post my Journey to my story</button>' : '') : '<a class="card bdl" href="#/login?mode=up&next=%23%2Fjourney">Sign up free to save your Journey ›</a>'}
     ${JPH.map(([a, b, nm, tag]) => `<div class="j-ph"><span class="wo-day">DAYS ${a} TO ${b}</span><b>${nm}</b><span class="mu">${tag}</span></div><div class="j-trail">${Array.from({ length: b - a + 1 }, (_, k) => node(a + k)).join('')}</div>`).join('')}
     ${woBook(BOOK)}`;
   const me = V.querySelector('.jn.now') || V.querySelector(`.jn[data-n="${cur}"]`); if (me) setTimeout(() => me.scrollIntoView({ block: 'center' }), 50);
   const ub = V.querySelector('[data-unl]'); if (ub) ub.onclick = () => unlockSheet(() => journeyPage());
+  const jp = V.querySelector('[data-jpost]'); if (jp) jp.onclick = async () => { jp.disabled = true; jp.textContent = 'Posting…';
+    try { const { WEX } = await woLoad(); const M = await woLoad(), last = rs.find(r => /^(wo|j)-/.test(r.drill_id)), lid = last && last.drill_id;
+      const w = (lid && (M.JW[lid] || M.WORKOUTS.find(x => x.id === lid))) || M.JW[jNode(cur).id] || { name: 'Get in Game Shape', items: [] };
+      const k0 = (w.items || []).map(x => x.key || (x.items && x.items[0] && x.items[0].key)).find(k => k && WEX[k]) || 'squat';
+      const day = st.doneToday ? cur : Math.max(1, cur - 1);
+      const blob = await woStoryCard({ w, fig: (WEX[k0] || Object.values(WEX)[0]).svg, day, streak: st.streak, pts: st.pts });
+      const path = `${ME.id}/stories/${Date.now()}.jpg`; await storage.upload(path, blob, 'image/jpeg'); await stories.add({ kind: 'photo', path, overlay: { items: [], music: null } });
+      track('journey_post', { day }); jp.textContent = '✓ Posted to your story'; toast('Posted. Your crew can see your Journey.');
+    } catch (e) { jp.disabled = false; jp.textContent = '📸 Post my Journey to my story'; toast('Could not post: ' + (e.message || 'try again')); } };
   V.querySelectorAll('.jn').forEach(b => b.onclick = () => {
     const n = +b.dataset.n, d = jNode(n);
     if (d.t === 'rest') return toast(d.phaseEnd ? `Day ${n} closes a phase. Rest up, the next one starts tomorrow.` : `Day ${n} is a rest day. It passes on its own.`);
@@ -2025,9 +2046,9 @@ function woPlay(w, WEX, lvl, useCam) {
   if (useCam) import('./wocam.js?v=' + APP_V).then(async M => { wcm = M; CAM = await M.startCam({ host: el.querySelector('.wop-feed'), onFrame: onLm, log: x => track('wocam', x) }); if (done) camStop(); else if (!setup) { draw(); armCounter(); } }).catch(e => { toast('Camera counting is off: ' + (e.message || 'camera not available') + '. Tap Done after each set.'); el.classList.remove('wcam'); const c = el.querySelector('.wop-cam'); if (c) c.remove(); useCam = false; const wasSetup = setup; setup = false; draw(); if (wasSetup) { announce(); } });
   const armCounter = () => { const s = S[i]; C = null; got = 0; if (useCam && wcm && !resting && s.p.n && wcm.WCOUNT[s.key]) { C = wcm.counter(wcm.WCOUNT[s.key][0]); goal = s.p.n * (s.p.side ? 2 : 1); } cnt(); };
   const onNav = () => close(); addEventListener('hashchange', onNav); // back swipe or any page change ends the workout screen
-  const close = () => { removeEventListener('hashchange', onNav); camStop(); clearInterval(tm); clearInterval(runTm); VO.stop(); R.keepAwake(false); el.remove(); document.documentElement.style.overflow = ''; };
+  const close = () => { removeEventListener('hashchange', onNav); camStop(); WOM.stop(); clearInterval(tm); clearInterval(runTm); VO.stop(); R.keepAwake(false); el.remove(); document.documentElement.style.overflow = ''; };
   const finish = async () => {
-    done = true; camStop(); clearInterval(tm); const secs = Math.min(7200, Math.round((Date.now() - t0) / 1000)); const clean = skips === 0, bonus = clean ? 10 : 0, counts = pts >= Math.ceil(S.length / 2); track('workout_done', { w: w.id, lvl, secs, pts, skips });
+    done = true; camStop(); WOM.stop(); clearInterval(tm); const secs = Math.min(7200, Math.round((Date.now() - t0) / 1000)); const clean = skips === 0, bonus = clean ? 10 : 0, counts = pts >= Math.ceil(S.length / 2); track('workout_done', { w: w.id, lvl, secs, pts, skips });
     if (!counts) { VO.say('Workout stopped early.', true); el.classList.remove('wcam'); el.innerHTML = `<div class="wop-end"><div class="wop-big">⏸️</div><h1>Stopped early</h1><p><b>${esc(w.name)}</b> · ${pts} of ${S.length} sets done</p><p class="mu">Finish at least half the sets (${Math.ceil(S.length / 2)}) for it to count toward your Journey and streak. Skipped sets do not count.</p><button class="btn w" data-again>Try again</button><button class="btn w g" data-close style="margin-top:8px">Close</button></div>`; el.querySelector('[data-close]').onclick = () => close(); el.querySelector('[data-again]').onclick = () => { close(); woPlay(w, WEX, lvl, useCam); }; track('workout_short', { w: w.id, pts, n: S.length }); return; }
     VO.say(`Workout done. ${w.name}. Great work.`, true);
     el.classList.remove('wcam'); el.innerHTML = `<div class="wop-end"><div class="wop-big">${clean ? '🏆' : '💪'}</div><h1>${clean ? 'Clean sweep' : 'Workout done'}</h1><p><b>${esc(w.name)}</b> · ${Math.max(1, Math.round(secs / 60))} min</p>
@@ -2045,15 +2066,15 @@ function woPlay(w, WEX, lvl, useCam) {
   const startClock = n => { clearInterval(tm); t = n; tm = setInterval(tick, 1000); };
   const afterSet = () => { C = null; cnt(); const s = S[i]; if (i === S.length - 1) return finish(); if (s.rest) { resting = true; draw(); startClock(s.rest); VO.say(`Rest ${s.rest} seconds. Next, ${woNm(S[i + 1], WEX)}.`, true); } else next(); };
   const next = () => { resting = false; i++; if (i >= S.length) return finish(); draw(); announce(); armCounter(); };
-  const announce = () => { const s = S[i]; if (isRun(s)) { runT0 = Date.now(); runClock(); } VO.say(`${woNm(s, WEX)}. ${woTgt(s.p)}${s.note ? '. ' + s.note : ''}.`, true); if (s.p.secs) startClock(s.p.secs * (s.p.side ? 2 : 1)); };
+  const announce = () => { if (i === 0 && !resting) WOM.play(); const s = S[i]; if (isRun(s)) { runT0 = Date.now(); runClock(); } VO.say(`${woNm(s, WEX)}. ${woTgt(s.p)}${s.note ? '. ' + s.note : ''}.`, true); if (s.p.secs) startClock(s.p.secs * (s.p.side ? 2 : 1)); };
   const draw = () => {
     if (done) return; const s = S[i], e = WEX[s.key], nx = S[i + 1] && WEX[S[i + 1].key];
     const pct = Math.round(i / S.length * 100);
     el.classList.toggle('resting', !!resting); el.classList.toggle('setup', !!setup);
-    if (setup) { UI.innerHTML = `<div class="wop-top"><button class="wop-x" data-x aria-label="End workout">✕</button><span>${esc(w.name)}</span><span></span></div><div class="wop-setup"><h2>Get in position</h2><p>Prop your phone up against something, about <b>6 to 8 feet away</b>. Step back until your <b>whole body</b>, head to feet, is in the picture.</p><p class="wop-setst">Looking for your whole body…</p><button class="btn w" data-setgo>I'm set, start</button><button class="wop-sk" data-nocam>Start without the camera</button></div>`; return; }
+    if (setup) { UI.innerHTML = `<div class="wop-top"><button class="wop-x" data-x aria-label="End workout">✕ End</button><span>${esc(w.name)}</span><span></span></div><div class="wop-setup"><h2>Get in position</h2><p>Prop your phone up against something, about <b>6 to 8 feet away</b>. Step back until your <b>whole body</b>, head to feet, is in the picture.</p><p class="wop-setst">Looking for your whole body…</p><button class="btn w" data-setgo>I'm set, start</button><button class="wop-sk" data-nocam>Start without the camera</button></div>`; return; }
     const dm = el.querySelector('.wop-demo'); if (dm) dm.innerHTML = (resting ? nx : e).svg;
     const tipC = useCam && wcm && !resting && s.p.n ? (wcm.WCOUNT[s.key] ? `📷 Counting for you · ${wcm.WCOUNT[s.key][1]}` : '📷 Tap Done when the set is finished') : '';
-    UI.innerHTML = `<div class="wop-top"><button class="wop-x" data-x aria-label="End workout">✕</button><span>${esc(w.name)} · ${i + 1} of ${S.length}</span><span class="wop-p">⚡ ${pts}</span></div><div class="wop-bar"><i style="width:${pct}%"></i></div>
+    UI.innerHTML = `<div class="wop-top"><button class="wop-x" data-x aria-label="End workout">✕ End</button><span>${esc(w.name)} · ${i + 1} of ${S.length}</span><button class="wop-mu" data-mu aria-label="Change music">${WOM.id === 'off' ? '🔇' : '🎵'}</button><span class="wop-p">⚡ ${pts}</span></div><div class="wop-bar"><i style="width:${pct}%"></i></div>
       ${resting ? `<div class="wop-rest"><span class="wo-day">REST</span><div class="wop-clock">${clock(t)}</div><p class="mu">Next: <b>${esc(woNm(S[i + 1], WEX))}</b> · ${woTgt(S[i + 1].p)}</p><div class="wop-fig">${nx.svg}</div><button class="btn w g" data-skip>Skip rest</button></div>`
       : `${useCam ? '' : `<div class="wop-fig">${e.svg}</div>`}<span class="wo-day">${esc(s.set)}</span>${tipC ? `<p class="wop-ct">${tipC}</p>` : ''}<h1 class="wop-name">${esc(woNm(s, WEX))}</h1>${s.note ? `<p class="mu" style="margin:-6px 0 6px">${esc(s.note)}</p>` : ''}
         ${s.p.secs ? `<div class="wop-clock">${clock(t || s.p.secs * (s.p.side ? 2 : 1))}</div>${s.p.side ? '<p class="mu">Switch sides halfway</p>' : ''}<div class="wop-btns"><button class="btn g" data-pause>${paused ? 'Resume' : 'Pause'}</button><button class="btn" data-skip>Skip</button></div>`
@@ -2063,13 +2084,20 @@ function woPlay(w, WEX, lvl, useCam) {
   };
   el.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.x !== undefined) { if (!done && i > 0 && !confirm('End this workout?')) return; close(); return; }
+    if (b.dataset.x !== undefined) { if (done || (i === 0 && !pts)) { close(); return; } endSheet(); return; }
+    if (b.dataset.mu !== undefined) { WOM.next(); if (WOM.id === 'off') WOM.stop(); else WOM.play(); b.textContent = WOM.id === 'off' ? '🔇' : '🎵'; toast(WOM.label()); return; }
+    if (b.dataset.keep !== undefined) { const sh = el.querySelector('.wop-sheet'); if (sh) sh.remove(); paused = wasPaused; return; }
+    if (b.dataset.saveend !== undefined) { const sh = el.querySelector('.wop-sheet'); if (sh) sh.remove(); return finish(); }
+    if (b.dataset.quit !== undefined) { track('workout_quit', { w: w.id, i }); close(); return; }
     if (b.dataset.setgo !== undefined) { setup = false; draw(); announce(); armCounter(); return; }
     if (b.dataset.nocam !== undefined) { setup = false; camStop(); useCam = false; el.classList.remove('wcam', 'setup'); const c = el.querySelector('.wop-cam'); if (c) c.remove(); draw(); announce(); return; }
     if (b.dataset.done !== undefined) { if (!C && useCam && got && got >= goal) return; if (isRun(S[i]) && runT0) { runs.push({ label: woNm(S[i], WEX), text: S[i].p.text, secs: Math.round((Date.now() - runT0) / 1000) }); runT0 = 0; clearInterval(runTm); } pts++; return afterSet(); }
     if (b.dataset.skip !== undefined) { clearInterval(tm); if (!resting) skips++; return resting ? next() : afterSet(); }
     if (b.dataset.pause !== undefined) { paused = !paused; b.textContent = paused ? 'Resume' : 'Pause'; }
   });
+  let wasPaused = false;
+  const endSheet = () => { wasPaused = paused; paused = true; const need = Math.ceil(S.length / 2), sh = document.createElement('div'); sh.className = 'wop-sheet';
+    sh.innerHTML = `<div class="wop-shc"><h2>End workout?</h2><p class="mu">${pts} of ${S.length} sets done. ${pts >= need ? 'That counts. Save it to keep your streak and move your Journey forward.' : `Finish ${need - pts} more set${need - pts === 1 ? '' : 's'} for it to count toward your Journey.`}</p><button class="btn w" data-keep>Keep going</button><button class="btn w g" data-saveend>${pts >= need ? 'Save and end' : 'End and see my sets'}</button><button class="wop-sk" data-quit>Quit without saving</button></div>`; el.appendChild(sh); };
   draw(); if (!setup) { announce(); armCounter(); } else VO.say('Get in position. Step back until your whole body is in the picture.', true);
 }
 async function drillsPage() {
@@ -2082,14 +2110,14 @@ async function drillsPage() {
   const vsH = qs().get('vs'); const vs = vsH ? await profiles.byHandle(vsH).catch(() => null) : null; const LIVE = !!vs && qs().get('live') === '1';
   const bl = await battles.mine(ME.id).catch(() => []);
   V.innerHTML = `${vs ? `<div class="card dr-vsbar">${avatar(vs, 40)}<span><b>Challenge ${esc(vs.name)}</b><br><span class="mu">${LIVE ? 'Live, split screen, right now. Pick a move, they get an invite to join.' : 'Pick a drill. You shoot first, they get 48 hours to beat it. The camera scores both of you on video.'}</span></span><a class="btn s g" href="#/drills">Cancel</a></div>
-    <div class="seg2"><a class="${LIVE ? '' : 'on'}" href="#/drills?vs=${encodeURIComponent(vs.handle)}">48 hours</a><a class="${LIVE ? 'on' : ''}" href="#/drills?vs=${encodeURIComponent(vs.handle)}&live=1"><span class="lvdot"></span> Live now</a></div>` : ''}${vs ? `<h1 style="margin-top:4px">${LIVE ? 'Pick a move' : 'Pick a drill'}</h1>` : `<h1>Drills</h1><p class="mu" style="margin-top:-6px">Prop your phone, tap the rim, shoot. The camera watches every shot and keeps score.</p>
-    ${streak || week.length ? `<div class="dr-sum"><div><b>${streak}</b><span>day streak</span></div><div><b>${week.length}</b><span>drills this week</span></div><div><b>${wm}</b><span>makes this week</span></div></div>` : ''}`}
-    ${vs ? '' : '<div id="wotd"></div><div id="dotd"></div><div id="coach"></div><div id="btc"></div><a class="card bdl" href="#/boards">🏆 <b>Leaderboards</b><span class="mu">Today, this week, your court ›</span></a>' + battleList(bl.filter(b => bState(b) !== 'expired'))}
-    ${tags.filter(t => !vs || (LIVE ? t === 'Handles' : t !== 'Handles')).map(t => `<h2>${esc(t)}</h2><div class="dr-list">${DRILLS.filter(d => d.tag === t).map(d => `<button class="dr-card" data-dr="${d.id}"><span><b>${esc(d.name)}</b><span class="mu">${drillLen(d)}${d.spots ? ' · ' + d.spots.length + ' spots' : ''}${vs ? ` · ${LIVE ? 'split screen' : ic('cam') + ' camera scored'}` : ''}</span></span><span class="dr-pb">${vs ? `<span class="dr-act">${LIVE ? '<i class="lvdot"></i>Go live' : 'Challenge'} ›</span>` : best[d.id] ? `<b>${drillScore(d, best[d.id])}</b><span>best</span>` : '<span class="dr-act">Start ›</span>'}</span></button>`).join('')}</div>`).join('')}
+    <div class="seg2"><a class="${LIVE ? '' : 'on'}" href="#/drills?vs=${encodeURIComponent(vs.handle)}">48 hours</a><a class="${LIVE ? 'on' : ''}" href="#/drills?vs=${encodeURIComponent(vs.handle)}&live=1"><span class="lvdot"></span> Live now</a></div>` : ''}${vs ? `<h1 style="margin-top:4px">${LIVE ? 'Pick a move' : 'Pick a drill'}</h1>` : `<h1>Train</h1>`}
+    ${vs ? '' : '<div id="wotd"></div><div class="tr-grid"><a href="#/session"><span>🏀</span><b>Court session</b><i>Jamoja runs it</i></a><a href="#/beat"><span>🎯</span><b>Beat Targets</b><i>Dribble game</i></a><a href="#/journey"><span>🗺️</span><b>Journey</b><i>Your 90 days</i></a><a href="#/boards"><span>🏆</span><b>Leaderboards</b><i>Today and this week</i></a></div><div id="dotd"></div><div id="coach"></div>' + ((l => l.length ? battleList(l) : '')(bl.filter(b => bState(b) !== 'expired' && b.status !== 'done' || (b.status === 'done' && Date.now() - new Date(b.created_at) < 7 * 864e5))))}
+    ${vs ? '' : `<h2>All drills</h2><div class="tr-tags">${tags.map((t, k) => `<button class="${k ? '' : 'on'}" data-tg="${esc(t)}">${esc(t)}</button>`).join('')}</div>`}${tags.filter(t => !vs || (LIVE ? t === 'Handles' : t !== 'Handles')).map((t, k) => `${vs ? `<h2>${esc(t)}</h2>` : ''}<div class="dr-list" data-tgl="${esc(t)}"${!vs && k ? ' hidden' : ''}>${DRILLS.filter(d => d.tag === t).map(d => `<button class="dr-card" data-dr="${d.id}"><span><b>${esc(d.name)}</b><span class="mu">${drillLen(d)}${d.spots ? ' · ' + d.spots.length + ' spots' : ''}${vs ? ` · ${LIVE ? 'split screen' : ic('cam') + ' camera scored'}` : ''}</span></span><span class="dr-pb">${vs ? `<span class="dr-act">${LIVE ? '<i class="lvdot"></i>Go live' : 'Challenge'} ›</span>` : best[d.id] ? `<b>${drillScore(d, best[d.id])}</b><span>best</span>` : '<span class="dr-act">Start ›</span>'}</span></button>`).join('')}</div>`).join('')}
     ${rs.length ? `<h2>Recent</h2><div class="list">${rs.slice(0, 8).map(r => { const d = drillById(r.drill_id); return d ? `<div class="dr-rec"><span><b>${esc(d.name)}</b><br><span class="mu">${new Date(r.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span></span><b>${drillScore(d, r)}${d.kind === 'shots' ? ` <span class="mu">${pctOf(r.makes, r.attempts)}%</span>` : ''}</b></div>` : ''; }).join('')}</div>` : ''}`;
   const rp = document.getElementById('coach'); if (rp) coachCard(rs, rp);
   if (!vs) woToday(V.querySelector('#wotd'), rs).catch(() => {});
-  if (!vs) { knowCourt(); beatCard(V.querySelector('#btc')); dotdCard(V.querySelector('#dotd')).catch(() => {}); }
+  if (!vs) { knowCourt(); dotdCard(V.querySelector('#dotd')).catch(() => {}); }
+  V.querySelectorAll('[data-tg]').forEach(b => b.onclick = () => { V.querySelectorAll('[data-tg]').forEach(x => x.classList.toggle('on', x === b)); V.querySelectorAll('[data-tgl]').forEach(l => l.hidden = l.dataset.tgl !== b.dataset.tg); });
   V.querySelectorAll('[data-dr]').forEach(b => b.onclick = () => {
     const d = drillById(b.dataset.dr);
     const cam = R.supported();
@@ -2637,7 +2665,7 @@ async function runAutoSpots(hs, btn, done, g) {
   if (busy) return; busy = true; R.keepAwake(true); btn.disabled = true; const t0 = Date.now();
   const say = t => { btn.textContent = t; };
   try {
-    const S = await import('./spot.js?v=20270102i');
+    const S = await import('./spot.js?v=20270102j');
     const shots = hs.filter(h => SHOTS.has(h.play_type || 'Bucket') && h.play_type !== 'Miss');
     const todo = shots.filter(h => h.shot_x == null);
     say('Opening clips…');
@@ -2663,7 +2691,7 @@ async function runAutoSpots(hs, btn, done, g) {
 }
 // Exact shot spots: tap the 4 paint corners on a frame, once per game (same camera). Every shot with a known shooter is remapped.
 async function calibrateCourt(g, hs, done) {
-  const S = await import('./spot.js?v=20270102i');
+  const S = await import('./spot.js?v=20270102j');
   const clip = hs.find(h => h.path); if (!clip) return toast('No clip to calibrate on.');
   const el = document.createElement('div'); el.className = 'rv'; document.body.append(el); document.documentElement.style.overflow = 'hidden';
   const names = ['Baseline, left corner of the paint', 'Baseline, right corner of the paint', 'Free throw line, right end', 'Free throw line, left end'];
