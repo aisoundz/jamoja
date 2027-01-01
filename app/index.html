@@ -560,20 +560,29 @@ html:not(.pwa) .wop{padding-bottom:calc(env(safe-area-inset-bottom) + 80px)}
 .wo-tf{display:flex;justify-content:space-between;align-items:center;font-size:13px;margin-bottom:4px}.wo-tf a{color:var(--o);font-weight:700;text-decoration:none}
 .wop-p{color:var(--o);font-weight:800;min-width:40px;text-align:right}
 .wop-pts{width:100%;margin:10px 0;border:1px solid var(--ln);border-radius:14px;overflow:hidden;text-align:left}.wop-pts div{display:flex;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--ln)}.wop-pts div.off{opacity:.5}.wop-pts .tot{border:0;background:var(--p2);font-size:18px}.wop-pts .tot b{color:var(--o)}
+.wo-camt{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--ln);border-radius:14px;padding:12px;margin:4px 0 10px;background:var(--p)}.wo-camt input{width:22px;height:22px;accent-color:var(--o);margin-top:2px;flex:0 0 auto}.wo-camt>span{display:flex;flex-direction:column;gap:2px}.wo-camt .mu{font-size:13px}
+.wop.wcam{padding-top:0}.wop-cam{position:relative;width:calc(100% + 36px);margin:0 -18px 8px;height:52vh;min-height:280px;background:#000;overflow:hidden;flex:0 0 auto}
+.wop-feed,.wop-feed video,.wop-feed canvas{position:absolute;inset:0;width:100%;height:100%}.wop-feed video{object-fit:cover;transform:scaleX(-1)}
+.wop-demo{position:absolute;right:10px;bottom:10px;width:34%;max-width:160px;aspect-ratio:4/3;background:rgba(10,10,11,.78);border-radius:12px;padding:6px;display:flex;align-items:center;justify-content:center}.wop-demo svg{max-width:100%;max-height:100%}
+.wop-cnt{position:absolute;left:12px;bottom:10px;background:rgba(10,10,11,.78);border-radius:14px;padding:6px 14px;font:28px/1.1 var(--hd);color:#fff}.wop-cnt b{font-size:44px;color:var(--o)}
+.wop-tip{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 54px);transform:translateX(-50%);background:rgba(10,10,11,.85);border:1px solid var(--o);border-radius:999px;padding:8px 14px;font-weight:700;font-size:14px;white-space:nowrap}
+.wop.wcam .wop-ui{width:100%;display:flex;flex-direction:column;align-items:center}.wop.wcam .wop-top{position:absolute;top:calc(env(safe-area-inset-top) + 4px);left:10px;right:10px;width:auto;z-index:2;text-shadow:0 1px 4px #000;color:#fff}
+.wop.wcam .wop-bar{margin-top:0}.wop.wcam .wop-name{font-size:24px;margin:2px 0 4px}.wop.wcam .wop-reps{font-size:44px;margin:2px 0 10px}.wop.wcam .wop-clock{font-size:60px;margin:2px 0 8px}
+.wop-ct{font-size:13px;color:var(--mu);margin:2px 0 4px}
 </style>
 </head>
 <body>
 <header class="top"><a class="logo" href="#/" aria-label="Jamoja home">JAM<i></i>JA</a><div class="tr" id="tr"></div></header>
 <nav class="bn" id="nav" hidden aria-label="Main"></nav>
 <main id="view" aria-live="polite"><p class="mu">Loading…</p></main>
-<script>window.JM_V='20270102c';
+<script>window.JM_V='20270102d';
 // Safety net: if the app has not started in 10 s (a stale or failed file), offer a clean reload instead of "Loading…" forever.
 window.addEventListener('error', e => { window.JM_ERR = (e && e.message) || 'error'; }, true);
 setTimeout(() => { if (window.JM_BOOTED) return; const v = document.getElementById('view'); if (!v) return;
   v.innerHTML = '<div style="text-align:center;padding:40px 16px"><p style="font-size:17px;margin:0 0 6px">Jamoja is taking too long to start.</p><p class="mu" style="margin:0 0 16px;font-size:14px">' + (window.JM_ERR ? 'Something did not load right.' : 'Your connection may be slow.') + '</p><button class="btn" id="jmreload" style="min-width:200px">Tap to reload</button></div>';
   document.getElementById('jmreload').onclick = () => { const u = new URL(location.href); u.searchParams.set('r', Date.now()); location.replace(u.href); };
 }, 10000);</script>
-<script src="vendor/supabase.js?v=20270102c"></script>
-<script type="module" src="app.js?v=20270102c"></script>
+<script src="vendor/supabase.js?v=20270102d"></script>
+<script type="module" src="app.js?v=20270102d"></script>
 </body>
 </html>
