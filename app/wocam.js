@@ -60,12 +60,12 @@ function loadPose(base) {
 }
 const BONES = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28]];
 // Opens the front camera in host, draws the skeleton, and calls onFrame(landmarks) for every tracked frame.
-export async function startCam({ host, onFrame, log = () => {}, base = 'vendor/pose/' }) {
+export async function startCam({ host, onFrame, onLost: lostCb = () => {}, log = () => {}, base = 'vendor/pose/' }) {
   host.innerHTML = '<video playsinline muted autoplay></video><canvas></canvas>';
   const v = host.querySelector('video'), cv = host.querySelector('canvas'), cx = cv.getContext('2d');
   let CAM = null, pose = null, busy = false, stopped = false, raf = 0, lm = null, sentAt = 0, seq = 0, reopen = 0;
   const [Pose] = await Promise.all([loadPose(base), new Promise((ok, no) => { CAM = camera({ v, host, video: { facingMode: { ideal: 'user' }, width: { ideal: 720 }, height: { ideal: 1280 }, frameRate: { ideal: 30 } }, log, onReady: () => ok(), onLost: () => { // iPhone can pause the camera (sound, a call, a notification): reopen it by itself
-    if (stopped || reopen >= 5) return; reopen++; log({ reopen }); setTimeout(() => { if (!stopped) CAM.open().catch(() => {}); }, 400); } }); CAM.open().catch(no); })]);
+    if (stopped || reopen >= 5) return; reopen++; log({ reopen }); try { lostCb(reopen); } catch (e) { /* ignore */ } setTimeout(() => { if (!stopped) CAM.open().catch(() => {}); }, 400); } }); CAM.open().catch(no); })]);
   pose = new Pose({ locateFile: f => base + f });
   pose.setOptions({ modelComplexity: 0, smoothLandmarks: true, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
   pose.onResults(r => { lm = r.poseLandmarks || null; try { onFrame(lm); } catch (e) { log({ err: String(e) }); } });
