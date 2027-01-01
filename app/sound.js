@@ -1,6 +1,6 @@
 // Workout sound: the music player and the recorded coach. Music drops while the coach talks.
-import { SONGS } from './songs/songs.js?v=20270102q';
-import { LINES } from './coach/lines.js?v=20270102q';
+import { SONGS } from './songs/songs.js?v=20270102r';
+import { LINES } from './coach/lines.js?v=20270102r';
 
 const LV = { full: 0.8, rest: 0.5, duck: 0.2 };
 const get = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
@@ -22,13 +22,16 @@ export function queueFor(slot) {
 
 let ac = null, gain = null, voice = null, sil = null, log = () => {}, subs = new Set();
 let Q = [], qi = 0, want = false, loading = false, base = 'full', ducks = 0, heard = {}, hold = 0, where = '', fails = 0;
-let src = null, srcId = '', t0 = 0, pos = 0, tok = 0, tick = 0; const bufs = new Map();
+let cutAt = 0, backAt = 0, src = null, srcId = '', t0 = 0, pos = 0, tok = 0, tick = 0; const bufs = new Map();
 const emit = () => subs.forEach(f => { try { f(); } catch (e) { /* closed */ } });
 const level = (s = 0.25) => { if (!gain || !ac) return; const n = ac.currentTime; gain.gain.cancelScheduledValues(n); gain.gain.setTargetAtTime(want ? (ducks ? LV.duck : LV[base]) : 0, n, s / 3); };
 const cur = () => Q[qi], at = () => src ? ac.currentTime - t0 : pos;
 
 // Everything plays through Web Audio, never an <audio> element: starting an <audio> element while the camera is on makes iPhone pause the camera.
+// iPhone mutes web apps when the phone is on silent. 'playback' tells it this is a music app, so songs and the coach still play. Set before the camera opens.
+const session = t => { try { if (navigator.audioSession && navigator.audioSession.type !== t) navigator.audioSession.type = t; } catch (e) { /* not supported */ } };
 function setup() {
+  session('playback');
   if (ac) return true;
   try { ac = new (window.AudioContext || window.webkitAudioContext)(); gain = ac.createGain(); gain.gain.value = 0; gain.connect(ac.destination); voice = ac.createGain(); voice.connect(ac.destination); } catch (e) { ac = null; return false; }
   return true;
@@ -85,10 +88,12 @@ export const SND = {
   rest(on) { base = on ? 'rest' : 'full'; level(0.6); },
   duck(on) { ducks = Math.max(0, ducks + (on ? 1 : -1)); level(on ? 0.12 : 0.5); },
   // iPhone paused the camera while music was playing: counting matters more, so the music goes quiet for this workout only.
-  camLost() { if (!this.playing) return false; want = false; tok++; loading = false; halt(); emit(); return true; },
+  camLost() { if (!this.playing) return false; cutAt = Date.now(); want = false; tok++; loading = false; halt(); emit(); return true; },
+  // The camera is back: bring the music back once. If that cuts the camera again straight away, leave it off.
+  camBack() { if (!cutAt || want || !where || cutAt - backAt < 15000) return false; backAt = Date.now(); cutAt = 0; want = true; play(pos); return true; },
   // The song they trained to longest in this workout.
   top() { const e = Object.entries(heard).filter(x => x[1] > 15).sort((a, b) => b[1] - a[1])[0]; return e ? songById(e[0]) : null; },
-  stop() { want = false; ducks = 0; loading = false; tok++; stopClips(); clearInterval(tick); clearTimeout(hold); level(0.35); const mine = tok; where = ''; setTimeout(() => { if (mine !== tok || want) return; halt(); pos = 0; silence(false); bufs.clear(); }, 400); emit(); },
+  stop() { want = false; ducks = 0; loading = false; tok++; stopClips(); clearInterval(tick); clearTimeout(hold); level(0.35); const mine = tok; where = ''; setTimeout(() => { if (mine !== tok || want) return; halt(); pos = 0; silence(false); bufs.clear(); session('auto'); }, 400); emit(); },
   liked: id => get('jm.songlikes', '').split(',').includes(id),
   like(id) { const a = get('jm.songlikes', '').split(',').filter(Boolean), on = !a.includes(id); put('jm.songlikes', (on ? [...a, id] : a.filter(x => x !== id)).join(',')); log('song_like', { s: id, on }); emit(); return on; },
 };

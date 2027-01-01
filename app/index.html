@@ -559,7 +559,6 @@ html:not(.pwa) .wop{padding-bottom:calc(env(safe-area-inset-bottom) + 80px)}
 .wo-wk{display:flex;gap:6px;margin:4px 0}.wo-wk span{flex:1;text-align:center;padding:6px 0;border-radius:8px;background:var(--p2);font-size:12px;font-weight:800;color:var(--mu)}.wo-wk span.on{background:var(--o);color:#111}.wo-wk span.td{outline:2px solid var(--o)}
 .wo-tf{display:flex;justify-content:space-between;align-items:center;font-size:13px;margin-bottom:4px}.wo-tf a{color:var(--o);font-weight:700;text-decoration:none}
 .wop-p{color:var(--o);font-weight:800;min-width:40px;text-align:right}
-/* Rest: the camera stays on screen, small. iPhone stops a video it can't see, and the camera would be dead for the next set. */
 .wop-mus{width:100%;max-width:420px;margin-top:auto;position:sticky;bottom:0;z-index:3;flex:0 0 auto;display:flex;align-items:center;gap:2px;background:#17171a;border:1px solid var(--ln);border-radius:16px;padding:6px 8px 6px 10px;text-align:left}.wop-mus[hidden]{display:none}html:not(.pwa) .wop-mus{bottom:0}
 .wop-ui{flex:0 0 auto;width:100%;display:flex;flex-direction:column;align-items:center;padding-bottom:16px}
 .wm-t{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}.wm-t b,.wm-t span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wm-t b{font-size:14px}.wm-t span{font-size:12px;color:var(--mu)}
@@ -603,7 +602,11 @@ html:not(.pwa) .wop{padding-bottom:calc(env(safe-area-inset-bottom) + 80px)}
 .tr-tags{display:flex;gap:8px;overflow-x:auto;margin:0 0 10px;padding-bottom:2px}.tr-tags button{flex:none;background:#1c1c1f;border:1px solid #2c2c31;color:#fff;border-radius:999px;padding:8px 14px;font:600 14px Inter,sans-serif}.tr-tags button.on{background:var(--o);border-color:var(--o);color:#000}
 .j-post{margin:4px 0 12px}
 .wop.wcam{overflow:hidden;height:100dvh;padding-bottom:calc(env(safe-area-inset-bottom) + 12px)}.wop.wcam .wop-cam{height:46dvh;min-height:220px}.wop.wcam.setup .wop-cam{height:52dvh}.wop.wcam .wop-how{display:none}.wop.wcam .wop-ui{flex:1;min-height:0;overflow-y:auto}.wop.wcam .wop-top{top:8px}
-.wop.wcam.resting .wop-ui{order:1}.wop.wcam.resting .wop-top{width:100%}.wop.wcam.resting .wop-mus{order:3}.wop.wcam.resting .wop-cam{order:2;width:104px;height:138px;min-height:0;margin:8px auto 12px;border-radius:14px;border:2px solid var(--o)}.wop.wcam.resting .wop-demo,.wop.wcam.resting .wop-cnt,.wop.wcam.resting .wop-tip,.wop.wcam.resting .wop-cam .cam-st{display:none!important}.wop.wcam.resting .wop-feed::after{content:'Camera on';position:absolute;left:0;right:0;bottom:0;padding:3px 0;background:rgba(10,10,11,.75);font-size:12px;font-weight:700}
+.wop.wcam .wop-cam{display:flex;gap:2px;height:43dvh;min-height:220px;background:#0a0a0b}.wop.wcam.setup .wop-cam{height:44dvh}.wop.wcam.resting .wop-cam{height:38dvh}.wop.wcam .wop-feed,.wop.wcam .wop-demo{position:relative;inset:auto;flex:1 1 50%;width:auto;height:auto;min-width:0;min-height:0;max-width:none;aspect-ratio:auto;padding:0;border-radius:0;overflow:hidden;right:auto;bottom:auto}.wop.wcam .wop-demo{background:radial-gradient(90% 70% at 50% 40%,#242027,#0a0a0b);display:flex;align-items:center;justify-content:center}
+.wop.wcam.floor .wop-cam{flex-direction:column}.wop.wcam.floor .wop-demo{order:-1;flex-basis:56%}.wop.wcam.floor .wop-feed{flex-basis:44%}
+/* Rest: the camera stays on screen, small. iPhone stops a video it can't see, and the camera would be dead for the next set. */
+.wop.wcam.resting .wop-cam{flex-direction:row}.wop.wcam.resting .wop-demo{order:0;flex:1}.wop.wcam.resting .wop-feed{position:absolute;left:12px;bottom:10px;width:78px;height:104px;border-radius:12px;border:2px solid var(--o);z-index:2;flex:none}.wop.wcam.resting .wop-feed .cam-st{display:none!important}.wop.wcam .wop-rest{margin-top:0}.wop.wcam .wop-rest .wop-clock{font-size:64px;margin:0}.wop.wcam.resting .wop-top{position:absolute}
+.wop.wcam.nocam .wop-how{display:block}.wop.wcam .wop-reps{font-size:46px;margin:0 0 8px}.wop.wcam .wop-name{margin:0 0 2px;font-size:28px}.wop.wcam .wop-bar{margin-bottom:8px}.wop.wcam .wop-sk{margin-top:4px}.wop-ct{min-height:20px}
 .wop-cnt{border:0;color:#fff;cursor:pointer;touch-action:manipulation}.wop-cnt small{display:block;font:600 10px Inter,sans-serif;color:var(--mu);letter-spacing:.02em}.wop button{touch-action:manipulation}
 </style>
 </head>
@@ -611,14 +614,14 @@ html:not(.pwa) .wop{padding-bottom:calc(env(safe-area-inset-bottom) + 80px)}
 <header class="top"><a class="logo" href="#/" aria-label="Jamoja home">JAM<i></i>JA</a><div class="tr" id="tr"></div></header>
 <nav class="bn" id="nav" hidden aria-label="Main"></nav>
 <main id="view" aria-live="polite"><p class="mu">Loading…</p></main>
-<script>window.JM_V='20270102q';
+<script>window.JM_V='20270102r';
 // Safety net: if the app has not started in 10 s (a stale or failed file), offer a clean reload instead of "Loading…" forever.
 window.addEventListener('error', e => { window.JM_ERR = (e && e.message) || 'error'; }, true);
 setTimeout(() => { if (window.JM_BOOTED) return; const v = document.getElementById('view'); if (!v) return;
   v.innerHTML = '<div style="text-align:center;padding:40px 16px"><p style="font-size:17px;margin:0 0 6px">Jamoja is taking too long to start.</p><p class="mu" style="margin:0 0 16px;font-size:14px">' + (window.JM_ERR ? 'Something did not load right.' : 'Your connection may be slow.') + '</p><button class="btn" id="jmreload" style="min-width:200px">Tap to reload</button></div>';
   document.getElementById('jmreload').onclick = () => { const u = new URL(location.href); u.searchParams.set('r', Date.now()); location.replace(u.href); };
 }, 10000);</script>
-<script src="vendor/supabase.js?v=20270102q"></script>
-<script type="module" src="app.js?v=20270102q"></script>
+<script src="vendor/supabase.js?v=20270102r"></script>
+<script type="module" src="app.js?v=20270102r"></script>
 </body>
 </html>

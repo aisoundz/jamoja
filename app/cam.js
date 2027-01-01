@@ -36,7 +36,7 @@ export function camera({ v, host, video, audio = false, onReady, onLost, log = (
   const watch = () => {
     clearInterval(mon); let bad = 0;
     mon = setInterval(() => {
-      if (document.hidden) { bad = 0; lastAt = performance.now(); return; }
+      if (document.hidden) { bad = -6; lastAt = performance.now(); return; } // coming back from another app, iPhone needs a few seconds to give the camera back
       if (v.paused && v.srcObject) v.play().catch(() => {}); // iPhone pauses a video that was off screen: start it again before calling the camera lost
       const s = look();
       if (s === 'ok') { bad = 0; if (!ok) setOk(true); return; }

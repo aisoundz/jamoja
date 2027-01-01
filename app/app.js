@@ -1,9 +1,9 @@
-import * as E from './engine.js?v=20270102q';
-import * as R from './rec.js?v=20270102q';
-import { camera } from './cam.js?v=20270102q';
-import { channel, rooms, battles, drills, auth, profiles, games, players, highlights, fires, posts, postFires, follows, comments, profileViews, notes, pushSubs, dms, blocks, rsvps, courts, live, nextUp, events, stories, books, ratings, storage, mode, ready } from './db.js?v=20270102q';
-import { PRO_LINK } from './config.js?v=20270102q';
-import { SND, COACH, songById, songUrl, slotFor } from './sound.js?v=20270102q';
+import * as E from './engine.js?v=20270102r';
+import * as R from './rec.js?v=20270102r';
+import { camera } from './cam.js?v=20270102r';
+import { channel, rooms, battles, drills, auth, profiles, games, players, highlights, fires, posts, postFires, follows, comments, profileViews, notes, pushSubs, dms, blocks, rsvps, courts, live, nextUp, events, stories, books, ratings, storage, mode, ready } from './db.js?v=20270102r';
+import { PRO_LINK } from './config.js?v=20270102r';
+import { SND, COACH, songById, songUrl, slotFor } from './sound.js?v=20270102r';
 const LEVELS = ['Recreation', 'High school', 'College', 'Pro'];
 const LV = { Recreation: 'REC', 'High school': 'HS', College: 'COLLEGE', Pro: 'PRO' };
 const lvBadge = p => p && p.level ? `<span class="lv">${LV[p.level]}</span>` : '';
@@ -28,7 +28,7 @@ async function toJpeg(file, max = 1440) {
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
   return new Promise(r => c.toBlob(b => b.arrayBuffer().then(a => r(new Uint8Array(a))), 'image/jpeg', 0.85));
 }
-const APP_V = '20270102q';
+const APP_V = '20270102r';
 // Moving from biz.higherthan7.com/jamoja to jamoja.io: the old address hands over this phone's Jamoja settings
 // (levels, program, rim spots, goals) in ?carry=. Logins don't move: people sign in once more.
 try { const cq = new URLSearchParams(location.search).get('carry'); if (cq) { const o = JSON.parse(decodeURIComponent(escape(atob(cq)))); for (const k in o) if (/^jm\./.test(k) && typeof o[k] === 'string' && localStorage.getItem(k) == null) localStorage.setItem(k, o[k]); history.replaceState(null, '', location.pathname + location.hash); } } catch (e) { /* nothing to carry */ }
@@ -2053,27 +2053,41 @@ function woPlay(w, WEX, lvl, useCam) {
   // Runs: a stopwatch counts up while you run, and the time goes on the finish screen.
   let runT0 = 0, runTm = 0; const runs = []; const isRun = s => !!(s.p.text && / mi\b/.test(s.p.text));
   const runClock = () => { clearInterval(runTm); runTm = setInterval(() => { const c = el.querySelector('.wop-run'); if (c && runT0) c.textContent = clock(Math.round((Date.now() - runT0) / 1000)); }, 1000); };
-  const el = document.createElement('div'); el.className = 'wop' + (useCam ? ' wcam' : ''); el.innerHTML = (useCam ? '<div class="wop-cam"><div class="wop-feed"></div><div class="wop-demo"></div><button class="wop-cnt" data-rep hidden></button><div class="wop-tip" hidden></div></div>' : '') + '<div class="wop-ui"></div>'; const UI = el.querySelector('.wop-ui'); document.body.append(el);
+  const el = document.createElement('div'); el.className = 'wop wcam' + (useCam ? '' : ' nocam'); el.innerHTML = '<div class="wop-cam">' + (useCam ? '<div class="wop-feed"></div>' : '') + '<div class="wop-demo"></div><button class="wop-cnt" data-rep hidden></button><div class="wop-tip" hidden></div></div><div class="wop-ui"></div>'; const UI = el.querySelector('.wop-ui'); document.body.append(el);
   const jd = WOMOD && WOMOD.JOURNEY.find(x => x.id === w.id); SND.start({ id: w.id, kind: jd ? jd.kind : '' });
   const mus = woMusic(); el.append(mus.el); let pushI = 0, setAt = Date.now(), pushed = false; document.documentElement.style.overflow = 'hidden'; R.keepAwake(true); track('workout_start', { w: w.id, lvl });
   const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   // Camera: counts reps for moves it can judge. If it can't start, the workout carries on with the Done button.
   let CAM = null, C = null, got = 0, goal = 0, outAt = 0, wcm = null, setup = !!useCam, seenN = 0;
-  const fullBody = lm => !!lm && [11, 12, 23, 24, 25, 26, 27, 28].filter(k => (lm[k].visibility || 0) > 0.55).length >= 7;
+  const inPic = lm => !!lm && [0, 11, 12].every(k => (lm[k].visibility || 0) > 0.6); // head and shoulders are enough
+  const noCam = () => { useCam = false; camStop(); el.classList.add('nocam'); const f = el.querySelector('.wop-feed'); if (f) f.remove(); };
+  // The workout partner does every move with you. When the camera can't see you, or can't judge the move, the partner sets the pace and the count follows it.
+  let PT = null, lead = false, leadTm = 0, seenAt = 0, ptMod = null;
+  const showMove = () => { const s = setup ? S[0] : resting ? S[i + 1] : S[i]; if (!s) return; const dm = el.querySelector('.wop-demo'), e = WEX[s.key]; if (!dm) return; el.classList.toggle('floor', !!ptMod && ptMod.isFloor(s.key));
+    if (!PT || PT.set({ key: s.key, label: s.label || '', note: s.note || '', secs: s.p.secs }) === false) { if (!PT) dm.innerHTML = e.svg; return; } PT.paused = false; PT.flip(false); };
+  import('./partner.js?v=' + APP_V).then(M => { if (done || !el.isConnected) return; const dm = el.querySelector('.wop-demo'); dm.innerHTML = ''; PT = M.createPartner(dm, { onRep: () => { if (lead && !paused && !resting && !done && !setup) rep('partner'); } }); ptMod = M; showMove(); }).catch(e => track('partner_off', { e: String(e).slice(0, 120) }));
   const camStop = () => { try { CAM && CAM.stop(); } catch (e) { /* closed */ } CAM = null; };
-  const cnt = () => { const b = el.querySelector('.wop-cnt'); if (!b) return; b.hidden = !C; if (C) b.innerHTML = `<b>${got}</b> / ${goal}<small>tap to add</small>`; };
-  const onLm = lm => {
-    if (setup) { seenN = fullBody(lm) ? seenN + 1 : 0; const st = el.querySelector('.wop-setst'); if (st) { st.textContent = seenN ? (seenN > 20 ? "You're in. Starting…" : 'Got you. Hold still…') : 'Looking for your whole body…'; st.classList.toggle('ok', seenN > 0); } if (seenN > 30) { setup = false; VO.say("You're in. Let's go.", true); draw(); announce(); armCounter(); } return; }
-    const tip = el.querySelector('.wop-tip'); if (!C || resting || done) { if (tip) tip.hidden = true; return; }
-    if (C.feed(lm)) { got++; cnt(); const s = S[i]; VO.say(String(got), true); if (s.p.side && got === s.p.n) VO.say('Switch sides', false); if (got >= goal) { C = null; cnt(); pts++; setTimeout(() => { if (!done && !resting) afterSet(); }, 500); } }
-    if (C && !C.inView) { outAt = outAt || Date.now(); if (Date.now() - outAt > 1500 && tip) { tip.hidden = false; tip.textContent = Date.now() - outAt > 8000 ? "Can't see your whole body. Step back, or just tap Done when the set is finished" : 'Step back so your whole body is in the frame'; } } else { outAt = 0; if (tip) tip.hidden = true; }
+  const cnt = () => { const b = el.querySelector('.wop-cnt'); if (!b) return; b.hidden = !goal || resting || setup; b.innerHTML = `<b>${got}</b> / ${goal}<small>tap to add</small>`; };
+  const how = () => { const p = el.querySelector('.wop-ct'); if (!p) return; const x = lead ? 'Keep up with your partner' : useCam && C ? (C.mode === 'none' ? 'Looking for you…' : '📷 Counting your reps') : ''; if (p.textContent !== x) p.textContent = x; };
+  // One rep, from the camera, the partner's pace, or a tap.
+  const rep = by => { if (!goal || done || resting || got >= goal) return; got++; cnt(); VO.say(String(got), true); const s = S[i]; if (s.p.side && got === s.p.n) { VO.say('Switch sides', false); if (PT) PT.flip(true); }
+    if (got >= goal) { goal = 0; C = null; lead = false; clearTimeout(leadTm); track('set_counted', { by, k: s.key }); pts++; setTimeout(() => { if (!done && !resting) afterSet(); }, by === 'partner' ? 1400 : 600); } };
+  const onLm = (lm, ar) => {
+    if (setup) { seenN = inPic(lm) ? seenN + 1 : 0; const st = el.querySelector('.wop-setst'); if (st) { st.textContent = seenN ? "Got you. Let's go…" : 'Looking for you…'; st.classList.toggle('ok', seenN > 0); } if (seenN > 14) startUp(true); return; }
+    if (!C || resting || done || paused) return; const hit = C.feed(lm, ar); if (C.inView) { seenAt = Date.now(); if (lead) lead = false; } else if (!lead && Date.now() - Math.max(seenAt, setAt + 1500) > 3500) goLead(); // can't see you: the partner carries the count
+    how(); if (hit) rep('camera');
   };
-  if (useCam) import('./wocam.js?v=' + APP_V).then(async M => { wcm = M; CAM = await M.startCam({ host: el.querySelector('.wop-feed'), onFrame: onLm, onLost: (n, cut) => { if (cut && SND.camLost()) { track('music_cam_off', { w: w.id, n }); toast('Music is off so your camera keeps counting. Tap play to turn it back on.'); } }, log: x => track('wocam', x) }); if (done) camStop(); else if (!setup) { draw(); armCounter(); } }).catch(e => { toast('Camera counting is off: ' + (e.message || 'camera not available') + '. Tap Done after each set.'); el.classList.remove('wcam'); const c = el.querySelector('.wop-cam'); if (c) c.remove(); useCam = false; const wasSetup = setup; setup = false; draw(); if (wasSetup) { announce(); } });
-  const armCounter = () => { const s = S[i]; C = null; got = 0; if (useCam && wcm && !resting && s.p.n && wcm.WCOUNT[s.key]) { C = wcm.counter(wcm.WCOUNT[s.key][0]); goal = s.p.n * (s.p.side ? 2 : 1); } cnt(); };
+  const goLead = () => { if (done || resting || setup || !goal) return; lead = true; if (PT) PT.restart(); how(); };
+  const startUp = seen => { if (!setup) return; setup = false; VO.say(seen ? "You're in. Let's go." : '', true); draw(); announce(); armCounter(); };
+  if (useCam) import('./wocam.js?v=' + APP_V).then(async M => { wcm = M; CAM = await M.startCam({ host: el.querySelector('.wop-feed'), onFrame: onLm, onLost: (n, cut) => { if (cut && SND.camLost()) track('music_cam_off', { w: w.id, n }); }, onBack: () => { if (SND.camBack()) track('music_cam_back', { w: w.id }); }, log: x => track('wocam', x) }); if (done) camStop(); else if (!setup) { draw(); armCounter(); } }).catch(e => { toast('The camera is not available. Follow your partner instead.'); noCam(); if (setup) startUp(false); else { draw(); armCounter(); } });
+  const armCounter = () => { const s = S[i], R1 = wcm && wcm.WCOUNT[s.key]; clearTimeout(leadTm); C = null; lead = false; got = 0; seenAt = 0; goal = !resting && !setup && s.p.n ? s.p.n * (s.p.side ? 2 : 1) : 0;
+    if (goal && useCam && R1) C = wcm.tracker(R1[0]); if (goal && !C) leadTm = setTimeout(goLead, 4500); // time to hear the move before the count starts
+    cnt(); how(); };
   const onNav = () => close(); addEventListener('hashchange', onNav); // back swipe or any page change ends the workout screen
-  const close = () => { removeEventListener('hashchange', onNav); camStop(); clearInterval(tm); clearInterval(runTm); clearInterval(pep); VO.stop(); SND.stop(); mus.off(); R.keepAwake(false); el.remove(); document.documentElement.style.overflow = ''; };
+  const ptStop = () => { clearTimeout(leadTm); try { PT && PT.stop(); } catch (e) { /* gone */ } PT = null; };
+  const close = () => { done = true; ptStop(); removeEventListener('hashchange', onNav); camStop(); clearInterval(tm); clearInterval(runTm); clearInterval(pep); VO.stop(); SND.stop(); mus.off(); R.keepAwake(false); el.remove(); document.documentElement.style.overflow = ''; };
   const finish = async () => {
-    done = true; const song = SND.top(); camStop(); clearInterval(tm); clearInterval(pep); SND.rest(true); const secs = Math.min(7200, Math.round((Date.now() - t0) / 1000)); const clean = skips === 0, bonus = clean ? 10 : 0, counts = pts >= Math.ceil(S.length / 2); track('workout_done', { w: w.id, lvl, secs, pts, skips, song: song ? song.id : null, music: SND.musicOn });
+    done = true; const song = SND.top(); ptStop(); camStop(); clearInterval(tm); clearInterval(pep); SND.rest(true); const secs = Math.min(7200, Math.round((Date.now() - t0) / 1000)); const clean = skips === 0, bonus = clean ? 10 : 0, counts = pts >= Math.ceil(S.length / 2); track('workout_done', { w: w.id, lvl, secs, pts, skips, song: song ? song.id : null, music: SND.musicOn });
     if (!counts) { VO.say('Workout stopped early.', true); el.classList.remove('wcam'); el.innerHTML = `<div class="wop-end"><div class="wop-big">⏸️</div><h1>Stopped early</h1><p><b>${esc(w.name)}</b> · ${pts} of ${S.length} sets done</p><p class="mu">Finish at least half the sets (${Math.ceil(S.length / 2)}) for it to count toward your Journey and streak. Skipped sets do not count.</p><button class="btn w" data-again>Try again</button><button class="btn w g" data-close style="margin-top:8px">Close</button></div>`; el.querySelector('[data-close]').onclick = () => close(); el.querySelector('[data-again]').onclick = () => { close(); woPlay(w, WEX, lvl, useCam); }; track('workout_short', { w: w.id, pts, n: S.length }); return; }
     VO.say(`Workout done. ${w.name}. Great work.`, true);
     el.classList.remove('wcam'); el.innerHTML = `<div class="wop-end"><div class="wop-big">${clean ? '🏆' : '💪'}</div><h1>${clean ? 'Clean sweep' : 'Workout done'}</h1><p><b>${esc(w.name)}</b> · ${Math.max(1, Math.round(secs / 60))} min</p>
@@ -2085,54 +2099,53 @@ function woPlay(w, WEX, lvl, useCam) {
       sb2.onclick = async () => { sb2.disabled = true; sb2.textContent = 'Posting…'; try { const blob = await woStoryCard({ w, fig: WEX[S[0].key].svg, day: st.day, streak: st.streak, pts: pts + 10 + bonus, song }); const path = `${ME.id}/stories/${Date.now()}.jpg`; await storage.upload(path, blob, 'image/jpeg'); await stories.add({ kind: 'photo', path, overlay: { items: [], music: song ? song.id : null } }); track('workout_story', { w: w.id, song: song ? song.id : null }); sb2.textContent = '✓ On your Journey for 24 hours'; } catch (e) { sb2.disabled = false; sb2.textContent = '📸 Share to your Journey'; toast('Could not post: ' + e.message); } }; }).catch(e => { const s = el.querySelector('#wsv'); if (s) s.textContent = 'Could not save: ' + e.message; });
   };
   const tick = () => { if (paused) return; t--; const c = el.querySelector('.wop-clock'); if (c) c.textContent = clock(Math.max(0, t));
-    const s = S[i]; if (!resting && s.p.side && s.p.secs && t === s.p.secs) VO.say('Switch sides', true);
+    const s = S[i]; if (!resting && s.p.side && s.p.secs && t === s.p.secs) { VO.say('Switch sides', true); if (PT) PT.flip(true); }
     if (t === 3) VO.say('3', true); else if (t === 2) VO.say('2', true); else if (t === 1) VO.say('1', true);
     if (t <= 0) { clearInterval(tm); if (!resting) pts++; resting ? next() : afterSet(); } };
   const startClock = n => { clearInterval(tm); t = n; tm = setInterval(tick, 1000); };
-  const afterSet = () => { C = null; cnt(); const s = S[i]; if (i === S.length - 1) return finish(); if (s.rest) { resting = true; pushed = false; SND.rest(true); t = s.rest; draw(); startClock(s.rest); VO.say(`Rest ${s.rest} seconds. Next up. ${woNm(S[i + 1], WEX)}.`, true); } else next(); };
+  const afterSet = () => { clearTimeout(leadTm); C = null; lead = false; goal = 0; cnt(); const s = S[i]; if (i === S.length - 1) return finish(); if (s.rest) { resting = true; pushed = false; SND.rest(true); t = s.rest; draw(); startClock(s.rest); VO.say(`Rest ${s.rest} seconds. Next up. ${woNm(S[i + 1], WEX)}.`, true); } else next(); };
   const next = () => { resting = false; SND.rest(false); setAt = Date.now(); pushed = false; i++; if (i >= S.length) return finish(); draw(); announce(); armCounter(); };
-  const announce = () => { const s = S[i]; if (isRun(s)) { runT0 = Date.now(); runClock(); } VO.say(`${woNm(s, WEX)}. ${woTgt(s.p)}${s.note ? '. ' + s.note : ''}.`, true); if (s.p.secs) startClock(s.p.secs * (s.p.side ? 2 : 1)); };
+  const announce = () => { const s = S[i]; if (isRun(s)) { runT0 = Date.now(); runClock(); } VO.say(`${woNm(s, WEX)}. ${woTgt(s.p)}${s.note ? '. ' + s.note : ''}.`, true); if (s.p.secs) startClock(s.p.secs * (s.p.side ? 2 : 1)); if (PT) PT.restart(); };
   const draw = () => {
     if (done) return; const s = S[i], e = WEX[s.key], nx = S[i + 1] && WEX[S[i + 1].key];
     const pct = Math.round(i / S.length * 100);
     el.classList.toggle('resting', !!resting); el.classList.toggle('setup', !!setup);
-    if (setup) { UI.innerHTML = `<div class="wop-top"><button class="wop-x" data-x aria-label="End workout">✕ End</button><span>${esc(w.name)}</span><span></span></div><div class="wop-setup"><h2>Get in position</h2><p>Prop your phone up against something, about <b>6 to 8 feet away</b>. Step back until your <b>whole body</b>, head to feet, is in the picture.</p><p class="wop-setst">Looking for your whole body…</p><button class="btn w" data-setgo>I'm set, start</button><button class="wop-sk" data-nocam>Start without the camera</button></div>`; return; }
-    const dm = el.querySelector('.wop-demo'); if (dm) dm.innerHTML = (resting ? nx : e).svg;
-    const tipC = useCam && wcm && !resting && s.p.n ? (wcm.WCOUNT[s.key] ? `📷 Counting for you · ${wcm.WCOUNT[s.key][1]}` : '📷 Tap Done when the set is finished') : '';
+    if (setup) { UI.innerHTML = `<div class="wop-top"><button class="wop-x" data-x aria-label="End workout">✕ End</button><span>${esc(w.name)}</span><span></span></div><div class="wop-setup"><h2>Get in position</h2><p>Prop your phone up so it can see your <b>head and shoulders</b>. A small room is fine. Then do each move with your partner.</p><p class="wop-setst">Looking for you…</p><button class="btn w" data-setgo>I'm set, start</button><button class="wop-sk" data-nocam>Start without the camera</button></div>`; showMove(); return; }
+    showMove();
     UI.innerHTML = `<div class="wop-top"><button class="wop-x" data-x aria-label="End workout">✕ End</button><span>${esc(w.name)} · ${i + 1} of ${S.length}</span><span class="wop-p">⚡ ${pts}</span></div><div class="wop-bar"><i style="width:${pct}%"></i></div>
-      ${resting ? `<div class="wop-rest"><span class="wo-day">REST</span><div class="wop-clock">${clock(t)}</div><p class="mu">Next: <b>${esc(woNm(S[i + 1], WEX))}</b> · ${woTgt(S[i + 1].p)}</p><div class="wop-fig">${nx.svg}</div><button class="btn w g" data-skip>Skip rest</button></div>`
-      : `${useCam ? '' : `<div class="wop-fig">${e.svg}</div>`}<span class="wo-day">${esc(s.set)}</span>${tipC ? `<p class="wop-ct">${tipC}</p>` : ''}<h1 class="wop-name">${esc(woNm(s, WEX))}</h1>${s.note ? `<p class="mu" style="margin:-6px 0 6px">${esc(s.note)}</p>` : ''}
+      ${resting ? `<div class="wop-rest"><span class="wo-day">REST</span><div class="wop-clock">${clock(t)}</div><p class="mu">Next: <b>${esc(woNm(S[i + 1], WEX))}</b> · ${woTgt(S[i + 1].p)}</p><button class="btn w g" data-skip>Skip rest</button></div>`
+      : `<span class="wo-day">${esc(s.set)}</span>${s.p.n ? '<p class="wop-ct"></p>' : ''}<h1 class="wop-name">${esc(woNm(s, WEX))}</h1>${s.note ? `<p class="mu" style="margin:-6px 0 6px">${esc(s.note)}</p>` : ''}
         ${s.p.secs ? `<div class="wop-clock">${clock(t || s.p.secs * (s.p.side ? 2 : 1))}</div>${s.p.side ? '<p class="mu">Switch sides halfway</p>' : ''}<div class="wop-btns"><button class="btn g" data-pause>${paused ? 'Resume' : 'Pause'}</button><button class="btn" data-skip>Skip</button></div>`
         : isRun(s) ? `<div class="wop-reps">${woTgt(s.p)}</div><div class="wop-clock wop-run">${clock(runT0 ? Math.round((Date.now() - runT0) / 1000) : 0)}</div><p class="mu">Go run it. The clock is running. Tap when you finish.</p><button class="btn w" data-done>Finished the run ✓</button><button class="wop-sk" data-skip>Skip this set</button>`
-        : `<div class="wop-reps">${woTgt(s.p)}</div><button class="btn w" data-done>Done ✓</button><button class="wop-sk" data-skip>Skip this set</button>`}
+        : `<div class="wop-reps">${woTgt(s.p)}</div><div class="wop-btns"><button class="btn g" data-pause>${paused ? 'Resume' : 'Pause'}</button><button class="btn" data-done>Done ✓</button></div><button class="wop-sk" data-skip>Skip this set</button>`}
         <details class="wop-how"><summary>How to do it</summary>${woHow(e)}</details>`}`;
   };
   el.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.x !== undefined) { if (done || (i === 0 && !pts)) { close(); return; } endSheet(); return; }
-    if (b.dataset.rep !== undefined) { if (!C || done || resting) return; got++; cnt(); VO.say(String(got), true); if (got >= goal) { C = null; cnt(); pts++; setTimeout(() => { if (!done && !resting) afterSet(); }, 400); } return; }
-    if (b.dataset.keep !== undefined) { const sh = el.querySelector('.wop-sheet'); if (sh) sh.remove(); paused = wasPaused; return; }
+    if (b.dataset.rep !== undefined) return rep('tap');
+    if (b.dataset.keep !== undefined) { const sh = el.querySelector('.wop-sheet'); if (sh) sh.remove(); paused = wasPaused; if (PT) PT.paused = paused; return; }
     if (b.dataset.saveend !== undefined) { const sh = el.querySelector('.wop-sheet'); if (sh) sh.remove(); return finish(); }
     if (b.dataset.quit !== undefined) { track('workout_quit', { w: w.id, i }); close(); return; }
-    if (b.dataset.setgo !== undefined) { setup = false; draw(); announce(); armCounter(); return; }
-    if (b.dataset.nocam !== undefined) { setup = false; camStop(); useCam = false; el.classList.remove('wcam', 'setup'); const c = el.querySelector('.wop-cam'); if (c) c.remove(); draw(); announce(); return; }
-    if (b.dataset.done !== undefined) { if (!C && useCam && got && got >= goal) return; if (isRun(S[i]) && runT0) { runs.push({ label: woNm(S[i], WEX), text: S[i].p.text, secs: Math.round((Date.now() - runT0) / 1000) }); runT0 = 0; clearInterval(runTm); } pts++; return afterSet(); }
+    if (b.dataset.setgo !== undefined) return startUp(true);
+    if (b.dataset.nocam !== undefined) { noCam(); return startUp(false); }
+    if (b.dataset.done !== undefined) { if (S[i].p.n && !goal) return; if (isRun(S[i]) && runT0) { runs.push({ label: woNm(S[i], WEX), text: S[i].p.text, secs: Math.round((Date.now() - runT0) / 1000) }); runT0 = 0; clearInterval(runTm); } pts++; return afterSet(); }
     if (b.dataset.skip !== undefined) { clearInterval(tm); if (!resting) skips++; return resting ? next() : afterSet(); }
-    if (b.dataset.pause !== undefined) { paused = !paused; b.textContent = paused ? 'Resume' : 'Pause'; }
+    if (b.dataset.pause !== undefined) { paused = !paused; b.textContent = paused ? 'Resume' : 'Pause'; if (PT) PT.paused = paused; }
   });
   let wasPaused = false;
-  const endSheet = () => { wasPaused = paused; paused = true; const need = Math.ceil(S.length / 2), sh = document.createElement('div'); sh.className = 'wop-sheet';
+  const endSheet = () => { wasPaused = paused; paused = true; if (PT) PT.paused = true; const need = Math.ceil(S.length / 2), sh = document.createElement('div'); sh.className = 'wop-sheet';
     sh.innerHTML = `<div class="wop-shc"><h2>End workout?</h2><p class="mu">${pts} of ${S.length} sets done. ${pts >= need ? 'That counts. Save it to keep your streak and move your Journey forward.' : `Finish ${need - pts} more set${need - pts === 1 ? '' : 's'} for it to count toward your Journey.`}</p><button class="btn w" data-keep>Keep going</button><button class="btn w g" data-saveend>${pts >= need ? 'Save and end' : 'End and see my sets'}</button><button class="wop-sk" data-quit>Quit without saving</button></div>`; el.appendChild(sh); };
   // Motivation in the coach's own voice only: once in a longer set, and once in a longer rest. Never over a rep count.
   const pep = setInterval(() => {
     if (done || setup || paused || pushed || VO.m !== 'coach') return; const s = S[i]; let L = null;
     if (resting) { if (s.rest >= 45 && t <= s.rest - 12 && t > 10) L = PEP.rest; }
     else if (s.p.secs) { const tot = s.p.secs * (s.p.side ? 2 : 1); if (s.p.secs >= 20 && t > 5 && (s.p.side ? t <= tot * 0.75 && t > tot * 0.6 : t <= tot * 0.45)) L = PEP.push; }
-    else if (!C && !isRun(s) && Date.now() - setAt > 14000) L = PEP.push;
+    else if (!goal && !isRun(s) && Date.now() - setAt > 14000) L = PEP.push;
     if (!L) return; pushed = true; const a = L.filter(x => COACH.has(x)); if (a.length) VO.say(a[(pushI++ + (w.id.length * 7 + i)) % a.length]);
   }, 1000);
   COACH.preload([...S.flatMap(s => [`${woNm(s, WEX)}. ${woTgt(s.p)}${s.note ? '. ' + s.note : ''}.`, `Rest ${s.rest} seconds. Next up.`]), 'Switch sides', ...Array.from({ length: 30 }, (_, k) => String(k + 1)), ...PEP.push, ...PEP.rest]);
-  draw(); if (!setup) { announce(); armCounter(); } else VO.say('Get in position. Step back until your whole body is in the picture.', true);
+  draw(); if (!setup) { announce(); armCounter(); } else VO.say('Get in position.', true);
 }
 async function drillsPage() {
   if (!ME) return go('#/login?mode=up&next=' + encodeURIComponent('#/drills'));
@@ -2699,7 +2712,7 @@ async function runAutoSpots(hs, btn, done, g) {
   if (busy) return; busy = true; R.keepAwake(true); btn.disabled = true; const t0 = Date.now();
   const say = t => { btn.textContent = t; };
   try {
-    const S = await import('./spot.js?v=20270102q');
+    const S = await import('./spot.js?v=20270102r');
     const shots = hs.filter(h => SHOTS.has(h.play_type || 'Bucket') && h.play_type !== 'Miss');
     const todo = shots.filter(h => h.shot_x == null);
     say('Opening clips…');
@@ -2725,7 +2738,7 @@ async function runAutoSpots(hs, btn, done, g) {
 }
 // Exact shot spots: tap the 4 paint corners on a frame, once per game (same camera). Every shot with a known shooter is remapped.
 async function calibrateCourt(g, hs, done) {
-  const S = await import('./spot.js?v=20270102q');
+  const S = await import('./spot.js?v=20270102r');
   const clip = hs.find(h => h.path); if (!clip) return toast('No clip to calibrate on.');
   const el = document.createElement('div'); el.className = 'rv'; document.body.append(el); document.documentElement.style.overflow = 'hidden';
   const names = ['Baseline, left corner of the paint', 'Baseline, right corner of the paint', 'Free throw line, right end', 'Free throw line, left end'];
