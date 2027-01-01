@@ -1,8 +1,8 @@
-import * as E from './engine.js?v=20261226a';
-import * as R from './rec.js?v=20261226a';
-import { camera } from './cam.js?v=20261226a';
-import { channel, rooms, battles, drills, auth, profiles, games, players, highlights, fires, posts, postFires, follows, comments, profileViews, notes, pushSubs, dms, blocks, rsvps, courts, live, nextUp, events, stories, ratings, storage, mode, ready } from './db.js?v=20261226a';
-import { PRO_LINK } from './config.js?v=20261226a';
+import * as E from './engine.js?v=20270102a';
+import * as R from './rec.js?v=20270102a';
+import { camera } from './cam.js?v=20270102a';
+import { channel, rooms, battles, drills, auth, profiles, games, players, highlights, fires, posts, postFires, follows, comments, profileViews, notes, pushSubs, dms, blocks, rsvps, courts, live, nextUp, events, stories, ratings, storage, mode, ready } from './db.js?v=20270102a';
+import { PRO_LINK } from './config.js?v=20270102a';
 const LEVELS = ['Recreation', 'High school', 'College', 'Pro'];
 const LV = { Recreation: 'REC', 'High school': 'HS', College: 'COLLEGE', Pro: 'PRO' };
 const lvBadge = p => p && p.level ? `<span class="lv">${LV[p.level]}</span>` : '';
@@ -27,7 +27,7 @@ async function toJpeg(file, max = 1440) {
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
   return new Promise(r => c.toBlob(b => b.arrayBuffer().then(a => r(new Uint8Array(a))), 'image/jpeg', 0.85));
 }
-const APP_V = '20261226a';
+const APP_V = '20270102a';
 // Moving from biz.higherthan7.com/jamoja to jamoja.io: the old address hands over this phone's Jamoja settings
 // (levels, program, rim spots, goals) in ?carry=. Logins don't move: people sign in once more.
 try { const cq = new URLSearchParams(location.search).get('carry'); if (cq) { const o = JSON.parse(decodeURIComponent(escape(atob(cq)))); for (const k in o) if (/^jm\./.test(k) && typeof o[k] === 'string' && localStorage.getItem(k) == null) localStorage.setItem(k, o[k]); history.replaceState(null, '', location.pathname + location.hash); } } catch (e) { /* nothing to carry */ }
@@ -281,6 +281,8 @@ async function route() {
     if (parts[0] === 'courts') return await findCourts();
     if (parts[0] === 'court' && parts[1]) return await courtPage(decodeURIComponent(parts[1]));
     if (parts[0] === 'drills') return await drillsPage();
+    if (parts[0] === 'workouts') return await workoutsPage();
+    if (parts[0] === 'workout' && parts[1]) return await workoutPage(parts[1]);
     if (parts[0] === 'report') return await reportPage();
     if (parts[0] === 'c' && parts[1]) return await challengePage(decodeURIComponent(parts[1]));
     if (parts[0] === 'boards') return await boardsPage();
@@ -1867,6 +1869,83 @@ function sessionRun({ plan, goal, lvl, weak, rs }) {
     }
   });
 }
+
+// ---------- Home workouts: no court needed. Bodyweight and core moves from the book Get in Game Shape (Higher Than 7 Athlete, Book 1).
+let WOMOD = null; const woLoad = async () => WOMOD || (WOMOD = await import('./workouts.js?v=' + APP_V));
+const woLvl = () => { try { return localStorage.getItem('jm.wolvl') === 'p' ? 'p' : 'r'; } catch (e) { return 'r'; } };
+// "3x10", "2x30s", "3x8/side", "20s/side", "8" -> {sets, n, secs, side}
+function woParse(t) { const m = /^(?:(\d+)x)?(\d+)(s)?(\/side)?$/.exec(String(t).trim()); if (!m) return { sets: 1, n: 0, secs: 0, side: false, raw: t }; const n = +m[2]; return { sets: +(m[1] || 1), n: m[3] ? 0 : n, secs: m[3] ? n : 0, side: !!m[4] }; }
+const woTgt = p => p.secs ? `${p.secs} sec${p.side ? ' each side' : ''}` : `${p.n} ${p.n === 1 ? 'rep' : 'reps'}${p.side ? ' each side' : ''}`;
+// Flatten a workout into steps the player walks through.
+function woSteps(w, lvl) {
+  const S = [];
+  for (const it of w.items) {
+    if (it.circuit) { const R = it[lvl]; for (let r = 1; r <= R; r++) it.items.forEach((x, j) => { const p = woParse(x[lvl]); S.push({ key: x.key, note: x.note, p, set: `Round ${r} of ${R}`, rest: j === it.items.length - 1 && r < R ? it.rest : 0 }); }); continue; }
+    const p = woParse(it[lvl]); for (let s = 1; s <= p.sets; s++) S.push({ key: it.key, note: it.note, p, set: `Set ${s} of ${p.sets}`, rest: it.rest });
+  }
+  S[S.length - 1].rest = 0; return S;
+}
+const woMins = (w, lvl) => Math.max(5, Math.round(woSteps(w, lvl).reduce((a, s) => a + (s.p.secs || s.p.n * 3.5) * (s.p.side ? 2 : 1) + 8 + s.rest, 0) / 60));
+const woBook = B => `<a class="card wo-book" href="${esc(B.url)}" target="_blank" rel="noopener"><img src="${esc(B.cover)}" alt="${esc(B.title)} book cover" loading="lazy"><span><span class="eyebrow">FROM THE BOOK</span><b>${esc(B.title)}</b><span class="mu">${esc(B.sub)}. ${esc(B.series)}, by ${esc(B.author)}. The full 90-day program: three phases, a weekly run that builds to 5 miles and a six-test Combine.</span><span class="wo-more">See the book ›</span></span></a>`;
+async function workoutsPage() {
+  const { WORKOUTS, BOOK } = await woLoad(); const lvl = woLvl();
+  V.innerHTML = `<h1>Workouts</h1><p class="mu" style="margin-top:-4px">No court? Train anywhere. Bodyweight and core work that builds a hooper's body, straight from the book.</p>
+    <div class="seg2 wo-lvl"><a href="javascript:void 0" data-l="r" class="${lvl === 'r' ? 'on' : ''}">Rookie</a><a href="javascript:void 0" data-l="p" class="${lvl === 'p' ? 'on' : ''}">Pro</a></div>
+    <div class="wo-list">${WORKOUTS.map(w => `<a class="card wo-card" href="#/workout/${w.id}"><span class="wo-day">${esc(w.day)}</span><b>${esc(w.name)}</b><span class="mu">${esc(w.blurb)}</span><span class="wo-meta">⏱ ${woMins(w, lvl)} min · 🏠 ${esc(w.space)}</span></a>`).join('')}</div>
+    ${woBook(BOOK)}<p class="mu wo-fine">Rookie uses the book's Week 1 numbers, Pro uses Week 3. Stop if anything hurts, and young athletes should train with an adult around.</p>`;
+  V.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { try { localStorage.setItem('jm.wolvl', b.dataset.l); } catch (e) { /* private mode */ } workoutsPage(); });
+}
+const woHow = x => `<div class="wo-how"><ol>${x.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol><p><b>Cues:</b> ${x.cues.map(esc).join(' ')}</p><p><b>Avoid:</b> ${esc(x.mistake)}</p><p><b>Easier:</b> ${esc(x.easier)}</p><p><b>Harder:</b> ${esc(x.harder)}</p></div>`;
+async function workoutPage(id) {
+  const { WORKOUTS, WEX, BOOK } = await woLoad(); const w = WORKOUTS.find(x => x.id === id); if (!w) return go('#/workouts');
+  const lvl = woLvl(); track('workout_view', { w: id, lvl });
+  const row = (x, circ) => { const e = WEX[x.key]; const p = woParse(x[lvl]); return `<details class="wo-mv"><summary><span class="wo-fig">${e.svg}</span><span><b>${esc(e.name)}</b><span class="mu">${circ ? woTgt(p) : `${p.sets} x ${woTgt(p)}`}${x.note ? ' · ' + esc(x.note) : ''}</span></span></summary>${woHow(e)}</details>`; };
+  V.innerHTML = `<a class="mu" href="#/workouts">‹ Workouts</a><span class="wo-day" style="display:block;margin-top:10px">${esc(w.day)} · ${lvl === 'p' ? 'Pro' : 'Rookie'}</span><h1 style="margin-top:2px">${esc(w.name)}</h1><p class="mu">${esc(w.blurb)}</p><p class="wo-meta">⏱ About ${woMins(w, lvl)} min · 🏠 ${esc(w.space)}</p>
+    <button class="btn w wo-go">Start workout</button><p class="mu" style="font-size:13px;margin:8px 0 4px">Start with 2 to 3 minutes of easy movement: jumping jacks, inchworms and a few bodyweight squats.</p>
+    <h2>The moves <span class="mu" style="font-size:14px;font-weight:600">tap one to see how</span></h2>
+    ${w.items.map(it => it.circuit ? `<div class="wo-circ"><b>Circuit · ${it[lvl]} rounds</b><span class="mu">Go straight through, rest ${it.rest} sec after each round.</span>${it.items.map(x => row(x, true)).join('')}</div>` : row(it)).join('')}
+    ${w.after ? `<p class="mu">${esc(w.after)}</p>` : ''}${woBook(BOOK)}`;
+  V.querySelector('.wo-go').onclick = () => woPlay(w, WEX, lvl);
+}
+function woPlay(w, WEX, lvl) {
+  const S = woSteps(w, lvl); let i = 0, t = 0, tm = 0, paused = false, resting = false, done = false; const t0 = Date.now();
+  const el = document.createElement('div'); el.className = 'wop'; document.body.append(el); document.documentElement.style.overflow = 'hidden'; R.keepAwake(true); track('workout_start', { w: w.id, lvl });
+  const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  const close = () => { clearInterval(tm); VO.stop(); R.keepAwake(false); el.remove(); document.documentElement.style.overflow = ''; };
+  const finish = async () => {
+    done = true; clearInterval(tm); const secs = Math.min(7200, Math.round((Date.now() - t0) / 1000)); track('workout_done', { w: w.id, lvl, secs });
+    VO.say(`Workout done. ${w.name}. Great work.`, true);
+    el.innerHTML = `<div class="wop-end"><div class="wop-big">💪</div><h1>Workout done</h1><p><b>${esc(w.name)}</b> · ${Math.round(secs / 60)} min · ${S.length} sets</p><p class="mu" id="wsv">${ME ? 'Saving to your streak…' : 'Sign in to keep a streak and earn Grind Points.'}</p><button class="btn w" data-close>Done</button></div>`;
+    el.querySelector('[data-close]').onclick = () => { close(); go(ME ? '#/drills' : '#/workouts'); };
+    if (ME) drills.add({ drill_id: w.id, makes: 0, attempts: 0, secs }).then(() => { const s = el.querySelector('#wsv'); if (s) s.textContent = '+10 Grind Points. Counts toward your day streak.'; }).catch(e => { const s = el.querySelector('#wsv'); if (s) s.textContent = 'Could not save: ' + e.message; });
+  };
+  const tick = () => { if (paused) return; t--; const c = el.querySelector('.wop-clock'); if (c) c.textContent = clock(Math.max(0, t));
+    const s = S[i]; if (!resting && s.p.side && s.p.secs && t === s.p.secs) VO.say('Switch sides', true);
+    if (t === 3) VO.say('3', true); else if (t === 2) VO.say('2', true); else if (t === 1) VO.say('1', true);
+    if (t <= 0) { clearInterval(tm); resting ? next() : afterSet(); } };
+  const startClock = n => { clearInterval(tm); t = n; tm = setInterval(tick, 1000); };
+  const afterSet = () => { const s = S[i]; if (i === S.length - 1) return finish(); if (s.rest) { resting = true; draw(); startClock(s.rest); VO.say(`Rest ${s.rest} seconds. Next, ${WEX[S[i + 1].key].name}.`, true); } else next(); };
+  const next = () => { resting = false; i++; if (i >= S.length) return finish(); draw(); announce(); };
+  const announce = () => { const s = S[i], e = WEX[s.key]; VO.say(`${e.name}. ${woTgt(s.p)}${s.note ? '. ' + s.note : ''}.`, true); if (s.p.secs) startClock(s.p.secs * (s.p.side ? 2 : 1)); };
+  const draw = () => {
+    if (done) return; const s = S[i], e = WEX[s.key], nx = S[i + 1] && WEX[S[i + 1].key];
+    const pct = Math.round(i / S.length * 100);
+    el.innerHTML = `<div class="wop-top"><button class="wop-x" data-x aria-label="End workout">✕</button><span>${esc(w.name)} · ${i + 1} of ${S.length}</span><span></span></div><div class="wop-bar"><i style="width:${pct}%"></i></div>
+      ${resting ? `<div class="wop-rest"><span class="wo-day">REST</span><div class="wop-clock">${clock(t)}</div><p class="mu">Next: <b>${esc(nx.name)}</b> · ${woTgt(S[i + 1].p)}</p><div class="wop-fig">${nx.svg}</div><button class="btn w g" data-skip>Skip rest</button></div>`
+      : `<div class="wop-fig">${e.svg}</div><span class="wo-day">${esc(s.set)}</span><h1 class="wop-name">${esc(e.name)}</h1>${s.note ? `<p class="mu" style="margin:-6px 0 6px">${esc(s.note)}</p>` : ''}
+        ${s.p.secs ? `<div class="wop-clock">${clock(t || s.p.secs * (s.p.side ? 2 : 1))}</div>${s.p.side ? '<p class="mu">Switch sides halfway</p>' : ''}<div class="wop-btns"><button class="btn g" data-pause>${paused ? 'Resume' : 'Pause'}</button><button class="btn" data-skip>Skip</button></div>`
+        : `<div class="wop-reps">${woTgt(s.p)}</div><button class="btn w" data-done>Done ✓</button>`}
+        <details class="wop-how"><summary>How to do it</summary>${woHow(e)}</details>`}`;
+  };
+  el.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.x !== undefined) { if (!done && i > 0 && !confirm('End this workout?')) return; close(); return; }
+    if (b.dataset.done !== undefined) return afterSet();
+    if (b.dataset.skip !== undefined) { clearInterval(tm); return resting ? next() : afterSet(); }
+    if (b.dataset.pause !== undefined) { paused = !paused; b.textContent = paused ? 'Resume' : 'Pause'; }
+  });
+  draw(); announce();
+}
 async function drillsPage() {
   if (!ME) return go('#/login?mode=up&next=' + encodeURIComponent('#/drills'));
   const rs = await drills.mine(ME.id).catch(() => []);
@@ -1879,7 +1958,7 @@ async function drillsPage() {
   V.innerHTML = `${vs ? `<div class="card dr-vsbar">${avatar(vs, 40)}<span><b>Challenge ${esc(vs.name)}</b><br><span class="mu">${LIVE ? 'Live, split screen, right now. Pick a move, they get an invite to join.' : 'Pick a drill. You shoot first, they get 48 hours to beat it. The camera scores both of you on video.'}</span></span><a class="btn s g" href="#/drills">Cancel</a></div>
     <div class="seg2"><a class="${LIVE ? '' : 'on'}" href="#/drills?vs=${encodeURIComponent(vs.handle)}">48 hours</a><a class="${LIVE ? 'on' : ''}" href="#/drills?vs=${encodeURIComponent(vs.handle)}&live=1"><span class="lvdot"></span> Live now</a></div>` : ''}${vs ? `<h1 style="margin-top:4px">${LIVE ? 'Pick a move' : 'Pick a drill'}</h1>` : `<h1>Drills</h1><p class="mu" style="margin-top:-6px">Prop your phone, tap the rim, shoot. The camera watches every shot and keeps score.</p>
     ${streak || week.length ? `<div class="dr-sum"><div><b>${streak}</b><span>day streak</span></div><div><b>${week.length}</b><span>drills this week</span></div><div><b>${wm}</b><span>makes this week</span></div></div>` : ''}`}
-    ${vs ? '' : '<div id="ssc"></div><div id="btc"></div><div id="dotd"></div><div id="coach"></div><div id="prog"></div><a class="card bdl" href="#/boards">🏆 <b>Leaderboards</b><span class="mu">Today, this week, your court ›</span></a>' + battleList(bl)}
+    ${vs ? '' : '<a class="card bdl wo-entry" href="#/workouts">🏠 <b>No court? Home workouts</b><span class="mu">Bodyweight and core from Get in Game Shape ›</span></a><div id="ssc"></div><div id="btc"></div><div id="dotd"></div><div id="coach"></div><div id="prog"></div><a class="card bdl" href="#/boards">🏆 <b>Leaderboards</b><span class="mu">Today, this week, your court ›</span></a>' + battleList(bl)}
     ${tags.filter(t => !vs || (LIVE ? t === 'Handles' : t !== 'Handles')).map(t => `<h2>${esc(t)}</h2><div class="dr-list">${DRILLS.filter(d => d.tag === t).map(d => `<button class="dr-card" data-dr="${d.id}"><span><b>${esc(d.name)}</b><span class="mu">${drillLen(d)}${d.spots ? ' · ' + d.spots.length + ' spots' : ''}${vs ? ` · ${LIVE ? 'split screen' : ic('cam') + ' camera scored'}` : ''}</span></span><span class="dr-pb">${vs ? `<span class="dr-act">${LIVE ? '<i class="lvdot"></i>Go live' : 'Challenge'} ›</span>` : best[d.id] ? `<b>${drillScore(d, best[d.id])}</b><span>best</span>` : '<span class="dr-act">Start ›</span>'}</span></button>`).join('')}</div>`).join('')}
     ${rs.length ? `<h2>Recent</h2><div class="list">${rs.slice(0, 8).map(r => { const d = drillById(r.drill_id); return d ? `<div class="dr-rec"><span><b>${esc(d.name)}</b><br><span class="mu">${new Date(r.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span></span><b>${drillScore(d, r)}${d.kind === 'shots' ? ` <span class="mu">${pctOf(r.makes, r.attempts)}%</span>` : ''}</b></div>` : ''; }).join('')}</div>` : ''}`;
   const rp = document.getElementById('coach'); if (rp) coachCard(rs, rp);
@@ -2431,7 +2510,7 @@ async function runAutoSpots(hs, btn, done, g) {
   if (busy) return; busy = true; R.keepAwake(true); btn.disabled = true; const t0 = Date.now();
   const say = t => { btn.textContent = t; };
   try {
-    const S = await import('./spot.js?v=20261226a');
+    const S = await import('./spot.js?v=20270102a');
     const shots = hs.filter(h => SHOTS.has(h.play_type || 'Bucket') && h.play_type !== 'Miss');
     const todo = shots.filter(h => h.shot_x == null);
     say('Opening clips…');
@@ -2457,7 +2536,7 @@ async function runAutoSpots(hs, btn, done, g) {
 }
 // Exact shot spots: tap the 4 paint corners on a frame, once per game (same camera). Every shot with a known shooter is remapped.
 async function calibrateCourt(g, hs, done) {
-  const S = await import('./spot.js?v=20261226a');
+  const S = await import('./spot.js?v=20270102a');
   const clip = hs.find(h => h.path); if (!clip) return toast('No clip to calibrate on.');
   const el = document.createElement('div'); el.className = 'rv'; document.body.append(el); document.documentElement.style.overflow = 'hidden';
   const names = ['Baseline, left corner of the paint', 'Baseline, right corner of the paint', 'Free throw line, right end', 'Free throw line, left end'];
