@@ -1,7 +1,7 @@
 // The workout partner: a 3D figure that does every move next to you, built from the joint positions in poses.js.
 // createPartner(host) -> { set(step), flip(on), stop() }. set() picks the move, its tempo and whether it is a hold.
 import * as THREE from './vendor/three/three.js';
-import { POSES } from './poses.js?v=20270102r';
+import { POSES } from './poses.js?v=20270102s';
 
 const U = 0.0084; // drawing units to metres
 // a: which joint stays put between poses. front: the figure faces you. t: [move out, hold, move back, hold] in seconds. jump: leaves the floor.
@@ -124,9 +124,9 @@ export function createPartner(host, { onRep = () => {} } = {}) {
       const ftd = V().subVectors(To, An).normalize(), heel = An.clone().addScaledVector(ftd, -0.035).add(V(0, -0.01, 0)), shin = V().subVectors(K, An); aim(g.ft, heel, heel.clone().add(ftd), false, shin);
     }
   }
-  function fit() {
-    const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return; R.setSize(w, h, false); cam.aspect = w / h;
-    const pts = [], n = hold != null ? 1 : 24, xs = []; const ps = []; for (let i = 0; i < n; i++) { const p = at(tot * i / n || 0); ps.push(p); for (const v of [p.H, p.S, p.N, ...p.f, ...p.n]) xs.push(v[0]); }
+  function fit(size, only) {
+    const [w, h] = size || [host.clientWidth, host.clientHeight]; if (!w || !h) return; R.setSize(w, h, false); cam.aspect = w / h;
+    const pts = [], n = only ? 1 : hold != null ? 1 : 24, xs = []; const ps = []; for (let i = 0; i < n; i++) { const p = only || at(tot * i / n || 0); ps.push(p); for (const v of [p.H, p.S, p.N, ...p.f, ...p.n]) xs.push(v[0]); }
     center = (Math.min(...xs) + Math.max(...xs)) / 2; baseYaw = cfg.front ? 0.12 : isFloor(step.key) ? (w / h > 1.2 ? -0.35 : -0.75) : -0.72; yaw.rotation.y = baseYaw; yaw.updateMatrixWorld();
     let x0 = 9, x1 = -9, y1 = 0; const c = Math.cos(baseYaw), d = (cfg.slide || 0); for (const p of ps) for (const v of [p.H, p.S, p.N, ...p.f, ...p.n]) { const x = (v[0] - center) * U; x0 = Math.min(x0, x * c - 0.24 - d / 2); x1 = Math.max(x1, x * c + 0.24 + d / 2); y1 = Math.max(y1, v[1] * U + 0.16); }
     const fh = Math.max(y1 + (isFloor(step.key) ? 0.12 : 0.26), 0.7), fw = x1 - x0, tn = Math.tan(cam.fov * Math.PI / 360), dist = Math.max(fh / 2 / tn, fw / 2 / tn / cam.aspect) * 1.08 + 0.3, cy = fh / 2 - 0.05 + (isFloor(step.key) ? 0.06 : 0);
@@ -156,6 +156,11 @@ export function createPartner(host, { onRep = () => {} } = {}) {
       if (cur) { from = move(cur, -center, 0); fromT = 0; } t = 0; frame.w = 0; fit(); if (from) from = move(from, center, 0); frame.w = host.clientWidth; frame.h = host.clientHeight;
       wall.visible = !!P.wall; if (P.wall) { const wx = (P.wall[0] - center) * U; wall.position.set(wx, 0.95, 0); wall.material.opacity = wx > 0 ? 0.22 : 0.75; wall.castShadow = false; wall.material.depthWrite = wx <= 0; }
       cv.setAttribute('aria-label', `Your workout partner showing ${s.label || s.key}`); return true;
+    },
+    // A still of a move for the share card, as a canvas. Uses the strongest moment of the move.
+    snap(st, w, h) {
+      const old = [host.clientWidth, host.clientHeight]; this.set({ ...st, secs: 0 }); const pr = R.getPixelRatio(); R.setPixelRatio(1); fit([w, h]); fromT = 1; let k = 0, top = -1; if (tot) for (let i = 0; i < 24; i++) { const a = at(tot * i / 24), b = at(0), m = Math.abs(a.H[1] - b.H[1]) + Math.abs(a.n[3][0] - b.n[3][0]) * 0.5 + Math.abs(a.n[1][1] - b.n[1][1]) * 0.3; if (m > top) { top = m; k = i; } }
+      const best = at(tot * k / 24); fit([w, h], best); place(best, 0); yaw.rotation.y = baseYaw; B.root.position.x = 0; R.render(sc, cam); const o = document.createElement('canvas'); o.width = w; o.height = h; o.getContext('2d').drawImage(cv, 0, 0); R.setPixelRatio(pr); frame.w = 0; fit(old); return o;
     },
     get rep() { return tot || 0; }, restart() { t = 0; }, flip(x) { flip = !!x; }, at(x) { t = x; fromT = 1; cur = at(t); place(cur, 0); yaw.rotation.y = baseYaw; R.render(sc, cam); },
     stop() { dead = true; cancelAnimationFrame(raf); sc.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); R.dispose(); try { R.forceContextLoss(); } catch (e) { /* gone */ } cv.remove(); },

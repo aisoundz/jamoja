@@ -1,8 +1,8 @@
 // Workout sound: the music player and the recorded coach. Music drops while the coach talks.
-import { SONGS } from './songs/songs.js?v=20270102r';
-import { LINES } from './coach/lines.js?v=20270102r';
+import { SONGS } from './songs/songs.js?v=20270102s';
+import { LINES } from './coach/lines.js?v=20270102s';
 
-const LV = { full: 0.8, rest: 0.5, duck: 0.2 };
+const LV = { full: 0.8, rest: 0.6, duck: 0.36 };
 const get = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
 const put = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } };
 export const songUrl = id => `songs/${id}.m4a?v=1`;
@@ -10,19 +10,19 @@ export const songById = id => SONGS.find(s => s.id === id);
 export const sentences = t => String(t).split(/(?<=[.!?])\s+/).map(x => x.trim()).filter(Boolean);
 export const keyOf = t => String(t).toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9.%]+/g, ' ').replace(/\.(?!\d)/g, '').trim();
 
-// Which songs fit which workout. The first slot opens the workout; the rest keep a long one going.
-const PLAN = { strength: ['warm', 'strength', 'core'], speed: ['warm', 'speed', 'core'], core: ['warm', 'core', 'speed'], recover: ['recover'] };
+// Energy first: after one warm-up song, a workout runs on the 120 to 145 BPM songs. The slower heavy ones only come around at the end. Recovery stays calm.
+const PLAN = { strength: ['warm', ['core', 'speed'], 'strength'], speed: ['warm', ['speed', 'core'], 'strength'], core: ['warm', ['core', 'speed'], 'strength'], recover: ['recover'] };
 export const slotFor = w => { const k = `${w.kind || ''} ${w.id || ''}`; return /recover/.test(k) ? 'recover' : /speed|feet|power/.test(k) ? 'speed' : /cond|core|run|combine/.test(k) ? 'core' : 'strength'; };
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 export function queueFor(slot) {
-  const last = get('jm.lastsong', ''), by = k => { const a = shuffle(SONGS.filter(s => s.slot === k)); if (a.length > 1 && a[0].id === last) a.push(a.shift()); return a; };
+  const last = get('jm.lastsong', ''), by = k => { const a = shuffle(SONGS.filter(s => [].concat(k).includes(s.slot))); if (a.length > 1 && a[0].id === last) a.push(a.shift()); return a; };
   const plan = PLAN[slot] || PLAN.strength; if (slot === 'recover') return by('recover');
   return [...by(plan[0]).slice(0, 1), ...by(plan[1]), ...by(plan[2])];
 }
 
 let ac = null, gain = null, voice = null, sil = null, log = () => {}, subs = new Set();
 let Q = [], qi = 0, want = false, loading = false, base = 'full', ducks = 0, heard = {}, hold = 0, where = '', fails = 0;
-let cutAt = 0, backAt = 0, src = null, srcId = '', t0 = 0, pos = 0, tok = 0, tick = 0; const bufs = new Map();
+let cutAt = 0, waiting = false, src = null, srcId = '', t0 = 0, pos = 0, tok = 0, tick = 0; const bufs = new Map();
 const emit = () => subs.forEach(f => { try { f(); } catch (e) { /* closed */ } });
 const level = (s = 0.25) => { if (!gain || !ac) return; const n = ac.currentTime; gain.gain.cancelScheduledValues(n); gain.gain.setTargetAtTime(want ? (ducks ? LV.duck : LV[base]) : 0, n, s / 3); };
 const cur = () => Q[qi], at = () => src ? ac.currentTime - t0 : pos;
@@ -33,10 +33,22 @@ const session = t => { try { if (navigator.audioSession && navigator.audioSessio
 function setup() {
   session('playback');
   if (ac) return true;
-  try { ac = new (window.AudioContext || window.webkitAudioContext)(); gain = ac.createGain(); gain.gain.value = 0; gain.connect(ac.destination); voice = ac.createGain(); voice.connect(ac.destination); } catch (e) { ac = null; return false; }
+  try { ac = new (window.AudioContext || window.webkitAudioContext)(); gain = ac.createGain(); gain.gain.value = 0; gain.connect(ac.destination); voice = ac.createGain(); voice.connect(ac.destination); ac.onstatechange = () => { if (ac.state !== 'running') revive(); }; } catch (e) { ac = null; return false; }
   return true;
 }
 const wake = () => { try { if (ac.state !== 'running') { const p = ac.resume(); if (p) p.catch(() => {}); } } catch (e) { /* running */ } };
+// iPhone stops our sound whenever something else makes a noise (its own voice, a call, a screenshot) and does not start it again by itself. Keep asking until it does.
+let reviving = 0, downAt = 0, frozenT = -1, duckAt = 0;
+function revive() {
+  if (reviving || !ac) return; downAt = Date.now(); const why = ac.state;
+  reviving = setInterval(() => { if (!want && !sil) { clearInterval(reviving); reviving = 0; return; } if (ac.state === 'running') { clearInterval(reviving); reviving = 0; level(0.3); if (want) log('sound_back', { why, ms: Date.now() - downAt }); return; } if (document.visibilityState === 'visible') wake(); }, 300);
+}
+// Checked every second while a song should be playing.
+function guard() {
+  if (!want || loading || document.visibilityState !== 'visible') { frozenT = -1; return; } if (ac.state !== 'running') return revive();
+  if (ducks && Date.now() - duckAt > 9000) { ducks = 0; level(0.5); } // never leave the music turned down
+  const n = ac.currentTime; if (src && n === frozenT) { log('sound_stuck', {}); play(at()); } else if (!src) play(pos); frozenT = n;
+}
 // A silent sound, started in the tap that opens the workout and before the camera: iPhone settles its sound first, so music starting later doesn't pause the camera.
 function silence(on) {
   if (on && !sil) try { sil = ac.createBufferSource(); sil.buffer = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); sil.loop = true; sil.connect(ac.destination); sil.start(); } catch (e) { sil = null; }
@@ -55,7 +67,7 @@ function play(from = 0) {
     if (mine !== tok || !want) return; wake(); src = ac.createBufferSource(); src.buffer = b; src.connect(gain); src.onended = () => { if (mine !== tok) return; src = null; log('song_done', { s: c.id, w: where }); step(1); };
     src.start(0, from); t0 = ac.currentTime - from; srcId = c.id; loading = false; fails = 0; level(0.9); emit();
   }).catch(() => { if (mine !== tok || !want) return; loading = false; if (++fails < Q.length) return step(1); want = false; emit(); });
-  clearInterval(tick); tick = setInterval(() => { if (!src || !want) return; heard[srcId] = (heard[srcId] || 0) + 1; if (src.buffer.duration - at() < 20 && Q.length > 1) fetchSong(Q[(qi + 1) % Q.length].id).catch(() => {}); }, 1000);
+  clearInterval(tick); tick = setInterval(() => { guard(); if (!src || !want) return; heard[srcId] = (heard[srcId] || 0) + 1; if (src.buffer.duration - at() < 20 && Q.length > 1) fetchSong(Q[(qi + 1) % Q.length].id).catch(() => {}); }, 1000);
 }
 function step(d) { if (!Q.length) return; qi = (qi + d + Q.length) % Q.length; play(0); }
 
@@ -72,7 +84,7 @@ export const SND = {
     if (want || !this.musicOn || !SONGS.length) return; Q = queueFor(slot || 'strength'); qi = 0; if (cur()) fetchSong(cur().id).catch(() => {}); // download it while the workout opens
   },
   start(w) {
-    clearTimeout(hold); where = w.id || 'workout'; heard = {}; base = 'full'; ducks = 0; if (!setup()) return; wake(); silence(true);
+    clearTimeout(hold); where = w.id || 'workout'; waiting = false; cutAt = 0; heard = {}; base = 'full'; ducks = 0; if (!setup()) return; wake(); silence(true);
     const q = queueFor(slotFor(w)), c = cur(); Q = c && q.some(s => s.id === c.id) ? [c, ...q.filter(s => s.id !== c.id)] : q; qi = 0;
     if (!this.musicOn || !Q.length) { want = false; halt(); return emit(); }
     want = true; play(0);
@@ -86,11 +98,10 @@ export const SND = {
   },
   next() { const c = cur(); if (!c) return; log('song_skip', { s: c.id, at: Math.round(at()), w: where }); heard[c.id] = (heard[c.id] || 0) - 20; want = true; step(1); },
   rest(on) { base = on ? 'rest' : 'full'; level(0.6); },
-  duck(on) { ducks = Math.max(0, ducks + (on ? 1 : -1)); level(on ? 0.12 : 0.5); },
-  // iPhone paused the camera while music was playing: counting matters more, so the music goes quiet for this workout only.
-  camLost() { if (!this.playing) return false; cutAt = Date.now(); want = false; tok++; loading = false; halt(); emit(); return true; },
-  // The camera is back: bring the music back once. If that cuts the camera again straight away, leave it off.
-  camBack() { if (!cutAt || want || !where || cutAt - backAt < 15000) return false; backAt = Date.now(); cutAt = 0; want = true; play(pos); return true; },
+  duck(on) { if (on) duckAt = Date.now(); ducks = Math.max(0, ducks + (on ? 1 : -1)); level(on ? 0.12 : 0.5); },
+  // iPhone paused the camera. The music keeps playing while the camera reopens. Only if it happens again right away does the music wait for the camera.
+  camLost() { const again = Date.now() - cutAt < 20000; cutAt = Date.now(); if (!again || !this.playing) return false; waiting = true; want = false; tok++; loading = false; halt(); emit(); return true; },
+  camBack() { if (!waiting || !where) return false; waiting = false; want = true; play(pos); return true; },
   // The song they trained to longest in this workout.
   top() { const e = Object.entries(heard).filter(x => x[1] > 15).sort((a, b) => b[1] - a[1])[0]; return e ? songById(e[0]) : null; },
   stop() { want = false; ducks = 0; loading = false; tok++; stopClips(); clearInterval(tick); clearTimeout(hold); level(0.35); const mine = tok; where = ''; setTimeout(() => { if (mine !== tok || want) return; halt(); pos = 0; silence(false); bufs.clear(); session('auto'); }, 400); emit(); },
