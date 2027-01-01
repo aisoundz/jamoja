@@ -592,20 +592,21 @@ html:not(.pwa) .wop{padding-bottom:calc(env(safe-area-inset-bottom) + 80px)}
 .tr-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}.tr-grid a{background:#141417;border:1px solid #26262c;border-radius:16px;padding:14px;text-decoration:none;color:#fff;display:flex;flex-direction:column;gap:2px}.tr-grid span{font-size:24px}.tr-grid b{font-size:16px}.tr-grid i{font-style:normal;color:var(--mu);font-size:13px}
 .tr-tags{display:flex;gap:8px;overflow-x:auto;margin:0 0 10px;padding-bottom:2px}.tr-tags button{flex:none;background:#1c1c1f;border:1px solid #2c2c31;color:#fff;border-radius:999px;padding:8px 14px;font:600 14px Inter,sans-serif}.tr-tags button.on{background:var(--o);border-color:var(--o);color:#000}
 .j-post{margin:4px 0 12px}
+.wop.wcam{overflow:hidden;height:100dvh;padding-bottom:calc(env(safe-area-inset-bottom) + 12px)}.wop.wcam .wop-cam{height:46dvh;min-height:220px}.wop.wcam.setup .wop-cam{height:52dvh}.wop.wcam .wop-how{display:none}.wop.wcam .wop-ui{flex:1;min-height:0;overflow-y:auto}.wop.wcam .wop-top{top:8px}
 </style>
 </head>
 <body>
 <header class="top"><a class="logo" href="#/" aria-label="Jamoja home">JAM<i></i>JA</a><div class="tr" id="tr"></div></header>
 <nav class="bn" id="nav" hidden aria-label="Main"></nav>
 <main id="view" aria-live="polite"><p class="mu">Loading…</p></main>
-<script>window.JM_V='20270102j';
+<script>window.JM_V='20270102l';
 // Safety net: if the app has not started in 10 s (a stale or failed file), offer a clean reload instead of "Loading…" forever.
 window.addEventListener('error', e => { window.JM_ERR = (e && e.message) || 'error'; }, true);
 setTimeout(() => { if (window.JM_BOOTED) return; const v = document.getElementById('view'); if (!v) return;
   v.innerHTML = '<div style="text-align:center;padding:40px 16px"><p style="font-size:17px;margin:0 0 6px">Jamoja is taking too long to start.</p><p class="mu" style="margin:0 0 16px;font-size:14px">' + (window.JM_ERR ? 'Something did not load right.' : 'Your connection may be slow.') + '</p><button class="btn" id="jmreload" style="min-width:200px">Tap to reload</button></div>';
   document.getElementById('jmreload').onclick = () => { const u = new URL(location.href); u.searchParams.set('r', Date.now()); location.replace(u.href); };
 }, 10000);</script>
-<script src="vendor/supabase.js?v=20270102j"></script>
-<script type="module" src="app.js?v=20270102j"></script>
+<script src="vendor/supabase.js?v=20270102l"></script>
+<script type="module" src="app.js?v=20270102l"></script>
 </body>
 </html>

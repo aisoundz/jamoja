@@ -63,7 +63,7 @@ const BONES = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 
 export async function startCam({ host, onFrame, log = () => {}, base = 'vendor/pose/' }) {
   host.innerHTML = '<video playsinline muted autoplay></video><canvas></canvas>';
   const v = host.querySelector('video'), cv = host.querySelector('canvas'), cx = cv.getContext('2d');
-  let CAM = null, pose = null, busy = false, stopped = false, raf = 0, lm = null;
+  let CAM = null, pose = null, busy = false, stopped = false, raf = 0, lm = null, sentAt = 0, seq = 0;
   const [Pose] = await Promise.all([loadPose(base), new Promise((ok, no) => { CAM = camera({ v, host, video: { facingMode: { ideal: 'user' }, width: { ideal: 720 }, height: { ideal: 1280 }, frameRate: { ideal: 30 } }, log, onReady: () => ok() }); CAM.open().catch(no); })]);
   pose = new Pose({ locateFile: f => base + f });
   pose.setOptions({ modelComplexity: 0, smoothLandmarks: true, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
@@ -71,7 +71,9 @@ export async function startCam({ host, onFrame, log = () => {}, base = 'vendor/p
   await pose.initialize();
   const loop = () => {
     if (stopped) return; raf = requestAnimationFrame(loop);
-    if (!busy && v.readyState >= 2) { busy = true; pose.send({ image: v }).catch(() => {}).finally(() => { busy = false; }); }
+    const now = performance.now();
+    if (busy && now - sentAt > 2500) { busy = false; log({ stall: 1 }); } // a frame that never came back must not freeze counting
+    if (!busy && v.readyState >= 2 && now - sentAt > 66) { busy = true; sentAt = now; const me = ++seq; pose.send({ image: v }).catch(() => {}).finally(() => { if (me === seq) busy = false; }); }
     const W = host.clientWidth, H = host.clientHeight; if (cv.width !== W) cv.width = W; if (cv.height !== H) cv.height = H;
     cx.clearRect(0, 0, W, H); if (!lm || !v.videoWidth) return;
     if ([11, 12, 23, 24, 25, 26].filter(k => (lm[k].visibility || 0) > 0.5).length < 5) return; // only draw the skeleton once most of the body is in view
