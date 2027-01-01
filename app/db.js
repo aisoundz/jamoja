@@ -608,6 +608,11 @@ export const events = {
 };
 
 // Stories: 24-hour posts with stickers drawn on top.
+// Book unlocks: the code printed in a Higher Than 7 Athlete book opens that book's full Journey in the app. Codes are checked on the server.
+export const books = {
+  async mine() { if (sb) { const u = (await sb.auth.getUser()).data.user; if (!u) return []; return chk(await sb.from('book_unlocks').select('book').eq('user_id', u.id)).map(r => r.book); } return (M.books || []); },
+  async redeem(code) { if (sb) { const { data, error } = await sb.rpc('redeem_book', { p_code: code }); if (error) throw new Error(error.message); return data; } if (String(code).replace(/\s/g, '').toUpperCase() !== 'GAMESHAPE90') throw new Error('That code did not work. Check the page in the book and try again.'); M.books = [...new Set([...(M.books || []), 'gs1'])]; await save(); return 'gs1'; },
+};
 export const stories = {
   async live() {
     const nowIso = now();

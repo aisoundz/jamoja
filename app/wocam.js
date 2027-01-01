@@ -74,6 +74,7 @@ export async function startCam({ host, onFrame, log = () => {}, base = 'vendor/p
     if (!busy && v.readyState >= 2) { busy = true; pose.send({ image: v }).catch(() => {}).finally(() => { busy = false; }); }
     const W = host.clientWidth, H = host.clientHeight; if (cv.width !== W) cv.width = W; if (cv.height !== H) cv.height = H;
     cx.clearRect(0, 0, W, H); if (!lm || !v.videoWidth) return;
+    if ([11, 12, 23, 24, 25, 26].filter(k => (lm[k].visibility || 0) > 0.5).length < 5) return; // only draw the skeleton once most of the body is in view
     // video is object-fit: cover and mirrored; map landmark coords the same way
     const s = Math.max(W / v.videoWidth, H / v.videoHeight), dw = v.videoWidth * s, dh = v.videoHeight * s, ox = (W - dw) / 2, oy = (H - dh) / 2;
     const P = i => [W - (ox + lm[i].x * dw), oy + lm[i].y * dh];
