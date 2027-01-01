@@ -1,7 +1,7 @@
 // The workout partner: a 3D figure that does every move next to you, built from the joint positions in poses.js.
 // createPartner(host) -> { set(step), flip(on), stop() }. set() picks the move, its tempo and whether it is a hold.
 import * as THREE from './vendor/three/three.js';
-import { POSES } from './poses.js?v=20270102t';
+import { POSES } from './poses.js?v=20270102u';
 
 const U = 0.0084; // drawing units to metres
 // a: which joint stays put between poses. front: the figure faces you. t: [move out, hold, move back, hold] in seconds. jump: leaves the floor.

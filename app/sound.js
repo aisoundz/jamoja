@@ -1,6 +1,6 @@
 // Workout sound: the DJ and the coach. Songs are mixed into each other on the beat, and the coach talks over the music without stopping it.
-import { SONGS } from './songs/songs.js?v=20270102t';
-import { LINES } from './coach/lines.js?v=20270102t';
+import { SONGS } from './songs/songs.js?v=20270102u';
+import { LINES } from './coach/lines.js?v=20270102u';
 
 const LV = { full: 0.8, rest: 0.68, duck: 0.5, count: 0.66 };
 const get = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
@@ -57,7 +57,7 @@ const session = t => { try { if (navigator.audioSession && navigator.audioSessio
 function setup() {
   session('playback');
   if (ac) return true;
-  try { ac = new (window.AudioContext || window.webkitAudioContext)(); gain = ac.createGain(); gain.gain.value = 0; const lim = ac.createDynamicsCompressor(); lim.threshold.value = -4; lim.knee.value = 3; lim.ratio.value = 12; lim.attack.value = 0.002; lim.release.value = 0.12; gain.connect(lim); lim.connect(ac.destination); voice = ac.createGain(); voice.gain.value = 1.15; voice.connect(lim); ac.onstatechange = () => { if (ac.state !== 'running') revive(); }; } catch (e) { ac = null; return false; }
+  try { ac = new (window.AudioContext || window.webkitAudioContext)(); gain = ac.createGain(); gain.gain.value = 0; const lim = ac.createDynamicsCompressor(); lim.threshold.value = -4; lim.knee.value = 3; lim.ratio.value = 12; lim.attack.value = 0.002; lim.release.value = 0.12; gain.connect(lim); lim.connect(ac.destination); voice = ac.createGain(); voice.gain.value = 1.35; voice.connect(lim); ac.onstatechange = () => { if (ac.state !== 'running') revive(); }; } catch (e) { ac = null; return false; }
   return true;
 }
 const wake = () => { try { if (ac.state !== 'running') { const p = ac.resume(); if (p) p.catch(() => {}); } } catch (e) { /* running */ } };
@@ -165,18 +165,18 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
 // ---------- The recorded coach
 const buf = {}; let clips = [], chainEnd = 0, run = 0;
-const clip = f => buf[f] || (buf[f] = fetch(`coach/${f}?v=1`).then(r => { if (!r.ok) throw new Error('missing'); return r.arrayBuffer(); }).then(b => new Promise((ok, no) => { const p = ac.decodeAudioData(b, ok, no); if (p && p.then) p.then(ok, no); })).catch(e => { delete buf[f]; throw e; }));
+const clip = f => buf[f] || (buf[f] = fetch(`coach/${f}?v=2`).then(r => { if (!r.ok) throw new Error('missing'); return r.arrayBuffer(); }).then(b => new Promise((ok, no) => { const p = ac.decodeAudioData(b, ok, no); if (p && p.then) p.then(ok, no); })).catch(e => { delete buf[f]; throw e; }));
 function stopClips() { run++; clips.forEach(c => { c.onended = null; try { c.stop(); } catch (e) { /* ended */ } SND.duck(false); }); clips = []; chainEnd = 0; }
 const parts = t => LINES[keyOf(t)] ? [t] : sentences(t); // a line recorded whole plays as one clip
 export const COACH = {
   get on() { return Object.keys(LINES).length > 0; },
-  has: t => { const s = parts(t); return !!s.length && s.every(x => LINES[keyOf(x)]); },
+  has: t => { const s = parts(t); return !!s.length && s.some(x => LINES[keyOf(x)]); },
   preload(ts) { if (!this.on || !setup()) return; const q = [...new Set(ts.flatMap(parts).map(x => LINES[keyOf(x)]).filter(Boolean))]; const go = () => { const f = q.shift(); if (f) clip(f).catch(() => {}).then(go); }; go(); go(); go(); },
   // Plays the line in the recorded voice. Calls back with false if it can't, so the phone's voice can take over.
   say(t, cut, miss) {
     if (!setup()) return miss(); if (cut) stopClips(); const mine = run;
     const late = new Promise((_, no) => setTimeout(() => no(new Error('slow')), 1500));
-    Promise.race([Promise.all(parts(t).map(x => clip(LINES[keyOf(x)]))), late]).then(bs => {
+    Promise.race([Promise.all(parts(t).map(x => LINES[keyOf(x)]).filter(Boolean).map(clip)), late]).then(bs => {
       if (mine !== run) return; let at = Math.max(ac.currentTime + 0.02, chainEnd);
       const how = /^\d+$/.test(String(t).trim()) ? 'count' : 'duck'; // a rep number barely touches the music
       bs.forEach(b => { const s = ac.createBufferSource(); s.buffer = b; s.connect(voice); SND.duck(true, how); s.onended = () => { clips = clips.filter(x => x !== s); SND.duck(false); }; clips.push(s); s.start(at); at += b.duration + 0.12; }); chainEnd = at;
