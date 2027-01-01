@@ -1,7 +1,7 @@
 // Workout camera: the front camera watches the athlete (MediaPipe Pose, self-hosted in vendor/pose) and counts reps
 // from joint angles. Counting is strict on purpose: a rep only counts after a clear down then a clear up, with the
 // joints it needs actually in view. A wrong count is worse than no count, so moves it can't judge keep the Done button.
-import { camera } from './cam.js?v=20270102u';
+import { camera } from './cam.js?v=20270102v';
 
 // Which rule counts each move, plus a tip for where to put the phone.
 export const WCOUNT = {

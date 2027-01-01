@@ -1,9 +1,9 @@
-import * as E from './engine.js?v=20270102u';
-import * as R from './rec.js?v=20270102u';
-import { camera } from './cam.js?v=20270102u';
-import { channel, rooms, battles, drills, auth, profiles, games, players, highlights, fires, posts, postFires, follows, comments, profileViews, notes, pushSubs, dms, blocks, rsvps, courts, live, nextUp, events, stories, books, ratings, storage, mode, ready } from './db.js?v=20270102u';
-import { PRO_LINK } from './config.js?v=20270102u';
-import { SND, COACH, songById, songUrl, slotFor } from './sound.js?v=20270102u';
+import * as E from './engine.js?v=20270102v';
+import * as R from './rec.js?v=20270102v';
+import { camera } from './cam.js?v=20270102v';
+import { channel, rooms, battles, drills, auth, profiles, games, players, highlights, fires, posts, postFires, follows, comments, profileViews, notes, pushSubs, dms, blocks, rsvps, courts, live, nextUp, events, stories, books, ratings, storage, mode, ready } from './db.js?v=20270102v';
+import { PRO_LINK } from './config.js?v=20270102v';
+import { SND, COACH, songById, songUrl, slotFor } from './sound.js?v=20270102v';
 const LEVELS = ['Recreation', 'High school', 'College', 'Pro'];
 const LV = { Recreation: 'REC', 'High school': 'HS', College: 'COLLEGE', Pro: 'PRO' };
 const lvBadge = p => p && p.level ? `<span class="lv">${LV[p.level]}</span>` : '';
@@ -28,7 +28,7 @@ async function toJpeg(file, max = 1440) {
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
   return new Promise(r => c.toBlob(b => b.arrayBuffer().then(a => r(new Uint8Array(a))), 'image/jpeg', 0.85));
 }
-const APP_V = '20270102u';
+const APP_V = '20270102v';
 // Moving from biz.higherthan7.com/jamoja to jamoja.io: the old address hands over this phone's Jamoja settings
 // (levels, program, rim spots, goals) in ?carry=. Logins don't move: people sign in once more.
 try { const cq = new URLSearchParams(location.search).get('carry'); if (cq) { const o = JSON.parse(decodeURIComponent(escape(atob(cq)))); for (const k in o) if (/^jm\./.test(k) && typeof o[k] === 'string' && localStorage.getItem(k) == null) localStorage.setItem(k, o[k]); history.replaceState(null, '', location.pathname + location.hash); } } catch (e) { /* nothing to carry */ }
@@ -2037,7 +2037,8 @@ const PEP = {
   rest: ['Shake it out. Get your breath back.', "Good set. That's how it's done.", 'Get some water if you need it.', 'Think about the next set. See it before you do it.', "One step at a time. That's how you get there.", "You could be on the couch right now. You're not."],
 };
 // ---- The player. IC: its icons. Used by the bar in a workout, the full player sheet and the songs page.
-const MI = { like: '<path d="M12 20.5S3.5 15.4 3.5 9.3A4.6 4.6 0 0 1 12 6.8a4.6 4.6 0 0 1 8.5 2.5c0 6.1-8.5 11.2-8.5 11.2z"/>', prev: '<path d="M18 5l-9 7 9 7zM5.4 5H8v14H5.4z"/>', next: '<path d="M6 5l9 7-9 7zM16 5h2.6v14H16z"/>', play: '<path d="M8 5l11 7-11 7z"/>', pause: '<path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/>' };
+const MI = { like: '<path d="M12 20.5S3.5 15.4 3.5 9.3A4.6 4.6 0 0 1 12 6.8a4.6 4.6 0 0 1 8.5 2.5c0 6.1-8.5 11.2-8.5 11.2z"/>', prev: '<path d="M18 5l-9 7 9 7zM5.4 5H8v14H5.4z"/>', next: '<path d="M6 5l9 7-9 7zM16 5h2.6v14H16z"/>', play: '<path d="M8 5l11 7-11 7z"/>', pause: '<path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/>', coach: '<path d="M4 10v4h3l6 4V6L7 10z"/><path d="M16.5 9.2a4 4 0 0 1 0 5.6M19 6.8a7.4 7.4 0 0 1 0 10.4"/>', quiet: '<path d="M4 10v4h3l6 4V6L7 10z"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5"/>' };
+const coachSet = on => { try { localStorage.setItem('jm.voice', on ? 'coach' : 'off'); } catch (e) { /* private mode */ } if (!on) VO.stop(); dispatchEvent(new Event('jm-voice')); };
 const mib = (k, lab, o = {}) => `<button type="button" data-m="${o.m || k}" aria-label="${lab}"${o.on != null ? ` aria-pressed="${!!o.on}"` : ''} class="${o.c || ''}${o.on ? ' on' : ''}"><svg viewBox="0 0 24 24" class="${k === 'like' ? '' : 'f'}">${MI[k]}</svg></button>`;
 const mss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 function mAct(k, b) { const c = SND.now; if (k === 'play') SND.toggle(); else if (k === 'next') SND.next(); else if (k === 'prev') SND.prev(); else if (k === 'like' && c) SND.like(c.id); else if (k === 'dj') { SND.dj = !SND.dj; toast(SND.dj ? 'Songs blend into each other' : 'Songs play one at a time'); } else if (k === 'q') SND.jump(b.dataset.id); else return false; return true; }
@@ -2056,12 +2057,12 @@ function musicPlayer() {
   const off = SND.on(draw), tm = setInterval(time, 500); draw(); return { el, off() { off(); clearInterval(tm); } };
 }
 // The music bar at the bottom of a workout. Tap the song name to open the full player.
-function woMusic(open) {
+function woMusic(open, coach) {
   const el = document.createElement('div'); el.className = 'wop-mus'; if (!SND.songs.length) el.hidden = true;
   const draw = () => { const c = SND.now, on = SND.playing, have = c && (on || SND.time.at > 0); el.innerHTML = `<button type="button" class="wm-o" data-m="open" aria-label="Open the music player"><span class="wm-eq ${on ? 'on' : ''}" aria-hidden="true"><i></i><i></i><i></i></span><span class="wm-t">${have ? `<b>${esc(c.n)}</b><span>${on ? esc(c.by) : 'Paused'}</span>` : '<b>Music off</b><span>Tap play to turn it on</span>'}</span></button>
-    ${have ? mib('like', 'Like this song', { on: SND.liked(c.id) }) + mib('prev', 'Song before') : ''}${mib(on ? 'pause' : 'play', on ? 'Pause music' : 'Play music', { m: 'play' })}${have ? mib('next', 'Next song') : ''}`; };
-  el.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; e.stopPropagation(); if (b.dataset.m === 'open') open(); else mAct(b.dataset.m, b); });
-  const off = SND.on(draw); draw(); return { el, off };
+    ${coach ? `<button type="button" class="wm-v ${VO.m !== 'off' ? 'on' : ''}" data-m="voice" aria-pressed="${VO.m !== 'off'}" aria-label="Coach voice"><svg viewBox="0 0 24 24">${VO.m !== 'off' ? MI.coach : MI.quiet}</svg><small>Coach</small></button>` : ''}${have ? (coach ? '' : mib('like', 'Like this song', { on: SND.liked(c.id) })) + mib('prev', 'Song before') : ''}${mib(on ? 'pause' : 'play', on ? 'Pause music' : 'Play music', { m: 'play' })}${have ? mib('next', 'Next song') : ''}`; };
+  el.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; e.stopPropagation(); if (b.dataset.m === 'open') open(); else if (b.dataset.m === 'voice') { const on = VO.m === 'off'; coachSet(on); track('workout_opt', { n: 'voice', on }); toast(on ? 'Coach on' : 'Coach off. Music keeps playing.'); } else mAct(b.dataset.m, b); });
+  const un = SND.on(draw); addEventListener('jm-voice', draw); const off = () => { un(); removeEventListener('jm-voice', draw); }; draw(); return { el, off };
 }
 // A small bar that follows you around Jamoja while songs play outside a workout.
 let MBAR = null;
@@ -2092,7 +2093,7 @@ function woPlay(w, WEX, lvl, useCam) {
   const runClock = () => { clearInterval(runTm); runTm = setInterval(() => { const c = el.querySelector('.wop-run'); if (c && runT0) c.textContent = clock(Math.round((Date.now() - runT0) / 1000)); }, 1000); };
   const el = document.createElement('div'); el.className = 'wop wcam' + (useCam ? '' : ' nocam'); el.innerHTML = '<div class="wop-cam">' + (useCam ? '<div class="wop-feed"></div>' : '') + '<div class="wop-demo"></div><div class="wop-ph" aria-hidden="true"></div><button class="wop-cnt" data-rep hidden></button><div class="wop-tip" hidden></div></div><div class="wop-ui"></div>'; const UI = el.querySelector('.wop-ui'); document.body.append(el); if (window.ResizeObserver) new ResizeObserver(() => el.style.setProperty('--hud', Math.max(0, UI.offsetHeight - 38) + 'px')).observe(UI);
   const jd = WOMOD && WOMOD.JOURNEY.find(x => x.id === w.id); SND.start({ id: w.id, kind: jd ? jd.kind : '' });
-  VO.clips = true; if (MBAR) miniBar(); const mus = woMusic(() => openPlayer()); el.append(mus.el); let pushI = 0, setAt = Date.now(), pushed = false; document.documentElement.style.overflow = 'hidden'; R.keepAwake(true); track('workout_start', { w: w.id, lvl });
+  VO.clips = true; if (MBAR) miniBar(); const mus = woMusic(() => openPlayer(), true); el.append(mus.el); let pushI = 0, setAt = Date.now(), pushed = false; document.documentElement.style.overflow = 'hidden'; R.keepAwake(true); track('workout_start', { w: w.id, lvl });
   const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   // Camera: counts reps for moves it can judge. If it can't start, the workout carries on with the Done button.
   let CAM = null, C = null, got = 0, goal = 0, outAt = 0, wcm = null, setup = !!useCam, seenN = 0;
@@ -2113,7 +2114,7 @@ function woPlay(w, WEX, lvl, useCam) {
     const dr = () => { const v = pref('woview', 'me'); s.querySelector('.wop-vs').innerHTML = V4.map(([k, n]) => `<button type="button" data-vw="${k}" class="${v === k ? 'on' : ''}" aria-pressed="${v === k}"${useCam ? '' : ' disabled'}><i class="vi-${k}"><b></b><u></u></i>${n}</button>`).join('');
       const T = [...(useCam ? [['wolines', 'Lines on my body', 'Shows what the camera tracks', pref('wolines', '1') === '1'], ['woside', 'Partner on the left', 'Moves your partner to the other corner', pref('woside', 'r') === 'l']] : []), ['voice', 'Coach voice', 'Counts reps and calls the next move', VO.m !== 'off'], ['woorder', 'New move every set', 'Off: finish all sets of one move first. Starts with your next workout', woMix()]];
       s.querySelector('.wop-tg').innerHTML = T.map(([k, n, d, on]) => `<button type="button" data-tg2="${k}" role="switch" aria-checked="${on}" class="${on ? 'on' : ''}"><span><b>${n}</b><span>${d}</span></span><i></i></button>`).join(''); }; dr();
-    s.addEventListener('click', e => { const v = e.target.closest('[data-vw]'), k = e.target.closest('[data-tg2]'); if (!v && !k) return; e.stopPropagation(); if (v) { setPref('woview', v.dataset.vw); track('workout_view_mode', { v: v.dataset.vw }); } else { const n = k.dataset.tg2, on = k.getAttribute('aria-checked') !== 'true'; if (n === 'voice') { setPref('voice', on ? 'coach' : 'off'); if (!on) VO.stop(); } else setPref(n, n === 'woside' ? (on ? 'l' : 'r') : n === 'woorder' ? (on ? 'mix' : 'sets') : on ? '1' : '0'); track('workout_opt', { n, on }); } dr(); look(); }); };
+    s.addEventListener('click', e => { const v = e.target.closest('[data-vw]'), k = e.target.closest('[data-tg2]'); if (!v && !k) return; e.stopPropagation(); if (v) { setPref('woview', v.dataset.vw); track('workout_view_mode', { v: v.dataset.vw }); } else { const n = k.dataset.tg2, on = k.getAttribute('aria-checked') !== 'true'; if (n === 'voice') coachSet(on); else setPref(n, n === 'woside' ? (on ? 'l' : 'r') : n === 'woorder' ? (on ? 'mix' : 'sets') : on ? '1' : '0'); track('workout_opt', { n, on }); } dr(); look(); }); };
   const camStop = () => { try { CAM && CAM.stop(); } catch (e) { /* closed */ } CAM = null; };
   const cnt = () => { const b = el.querySelector('.wop-cnt'); if (!b) return; b.hidden = !goal || resting || setup; b.innerHTML = `<b>${got}</b> / ${goal}<small>tap to add</small>`; };
   const how = () => { const p = el.querySelector('.wop-ct'); if (!p) return; const nt = S[i] && S[i].note, x = !goal ? nt || '' : lead ? (nt || 'Keep up with your partner') : useCam && C ? (C.mode === 'none' ? 'Looking for you…' : '📷 Counting your reps') : nt || ''; if (p.textContent !== x) p.textContent = x; };
@@ -2774,7 +2775,7 @@ async function runAutoSpots(hs, btn, done, g) {
   if (busy) return; busy = true; R.keepAwake(true); btn.disabled = true; const t0 = Date.now();
   const say = t => { btn.textContent = t; };
   try {
-    const S = await import('./spot.js?v=20270102u');
+    const S = await import('./spot.js?v=20270102v');
     const shots = hs.filter(h => SHOTS.has(h.play_type || 'Bucket') && h.play_type !== 'Miss');
     const todo = shots.filter(h => h.shot_x == null);
     say('Opening clips…');
@@ -2800,7 +2801,7 @@ async function runAutoSpots(hs, btn, done, g) {
 }
 // Exact shot spots: tap the 4 paint corners on a frame, once per game (same camera). Every shot with a known shooter is remapped.
 async function calibrateCourt(g, hs, done) {
-  const S = await import('./spot.js?v=20270102u');
+  const S = await import('./spot.js?v=20270102v');
   const clip = hs.find(h => h.path); if (!clip) return toast('No clip to calibrate on.');
   const el = document.createElement('div'); el.className = 'rv'; document.body.append(el); document.documentElement.style.overflow = 'hidden';
   const names = ['Baseline, left corner of the paint', 'Baseline, right corner of the paint', 'Free throw line, right end', 'Free throw line, left end'];
