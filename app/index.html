@@ -555,20 +555,25 @@ html:not(.pwa) .wop{padding-bottom:calc(env(safe-area-inset-bottom) + 80px)}
 .wop-how{width:100%;max-width:420px;text-align:left;margin-top:14px;border:1px solid var(--ln);border-radius:12px}.wop-how summary{padding:10px 12px;font-weight:700;cursor:pointer}
 .wop-rest{width:100%;display:flex;flex-direction:column;align-items:center;margin-top:10px}.wop-rest .wop-fig{height:min(24vh,180px);opacity:.75}
 .wop-end{margin:auto 0;display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;max-width:420px}.wop-big{font-size:64px}
+.wo-today{display:flex;flex-direction:column;gap:6px;border-color:var(--o)}.wo-th{display:flex;justify-content:space-between;align-items:center}.wo-stk{font-weight:800}.wo-tn{font-size:22px}
+.wo-wk{display:flex;gap:6px;margin:4px 0}.wo-wk span{flex:1;text-align:center;padding:6px 0;border-radius:8px;background:var(--p2);font-size:12px;font-weight:800;color:var(--mu)}.wo-wk span.on{background:var(--o);color:#111}.wo-wk span.td{outline:2px solid var(--o)}
+.wo-tf{display:flex;justify-content:space-between;align-items:center;font-size:13px;margin-bottom:4px}.wo-tf a{color:var(--o);font-weight:700;text-decoration:none}
+.wop-p{color:var(--o);font-weight:800;min-width:40px;text-align:right}
+.wop-pts{width:100%;margin:10px 0;border:1px solid var(--ln);border-radius:14px;overflow:hidden;text-align:left}.wop-pts div{display:flex;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--ln)}.wop-pts div.off{opacity:.5}.wop-pts .tot{border:0;background:var(--p2);font-size:18px}.wop-pts .tot b{color:var(--o)}
 </style>
 </head>
 <body>
 <header class="top"><a class="logo" href="#/" aria-label="Jamoja home">JAM<i></i>JA</a><div class="tr" id="tr"></div></header>
 <nav class="bn" id="nav" hidden aria-label="Main"></nav>
 <main id="view" aria-live="polite"><p class="mu">Loading…</p></main>
-<script>window.JM_V='20270102a';
+<script>window.JM_V='20270102c';
 // Safety net: if the app has not started in 10 s (a stale or failed file), offer a clean reload instead of "Loading…" forever.
 window.addEventListener('error', e => { window.JM_ERR = (e && e.message) || 'error'; }, true);
 setTimeout(() => { if (window.JM_BOOTED) return; const v = document.getElementById('view'); if (!v) return;
   v.innerHTML = '<div style="text-align:center;padding:40px 16px"><p style="font-size:17px;margin:0 0 6px">Jamoja is taking too long to start.</p><p class="mu" style="margin:0 0 16px;font-size:14px">' + (window.JM_ERR ? 'Something did not load right.' : 'Your connection may be slow.') + '</p><button class="btn" id="jmreload" style="min-width:200px">Tap to reload</button></div>';
   document.getElementById('jmreload').onclick = () => { const u = new URL(location.href); u.searchParams.set('r', Date.now()); location.replace(u.href); };
 }, 10000);</script>
-<script src="vendor/supabase.js?v=20270102a"></script>
-<script type="module" src="app.js?v=20270102a"></script>
+<script src="vendor/supabase.js?v=20270102c"></script>
+<script type="module" src="app.js?v=20270102c"></script>
 </body>
 </html>
