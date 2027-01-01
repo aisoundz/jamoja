@@ -1,9 +1,9 @@
-import * as E from './engine.js?v=20270102s';
-import * as R from './rec.js?v=20270102s';
-import { camera } from './cam.js?v=20270102s';
-import { channel, rooms, battles, drills, auth, profiles, games, players, highlights, fires, posts, postFires, follows, comments, profileViews, notes, pushSubs, dms, blocks, rsvps, courts, live, nextUp, events, stories, books, ratings, storage, mode, ready } from './db.js?v=20270102s';
-import { PRO_LINK } from './config.js?v=20270102s';
-import { SND, COACH, songById, songUrl, slotFor } from './sound.js?v=20270102s';
+import * as E from './engine.js?v=20270102t';
+import * as R from './rec.js?v=20270102t';
+import { camera } from './cam.js?v=20270102t';
+import { channel, rooms, battles, drills, auth, profiles, games, players, highlights, fires, posts, postFires, follows, comments, profileViews, notes, pushSubs, dms, blocks, rsvps, courts, live, nextUp, events, stories, books, ratings, storage, mode, ready } from './db.js?v=20270102t';
+import { PRO_LINK } from './config.js?v=20270102t';
+import { SND, COACH, songById, songUrl, slotFor } from './sound.js?v=20270102t';
 const LEVELS = ['Recreation', 'High school', 'College', 'Pro'];
 const LV = { Recreation: 'REC', 'High school': 'HS', College: 'COLLEGE', Pro: 'PRO' };
 const lvBadge = p => p && p.level ? `<span class="lv">${LV[p.level]}</span>` : '';
@@ -28,7 +28,7 @@ async function toJpeg(file, max = 1440) {
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
   return new Promise(r => c.toBlob(b => b.arrayBuffer().then(a => r(new Uint8Array(a))), 'image/jpeg', 0.85));
 }
-const APP_V = '20270102s';
+const APP_V = '20270102t';
 // Moving from biz.higherthan7.com/jamoja to jamoja.io: the old address hands over this phone's Jamoja settings
 // (levels, program, rim spots, goals) in ?carry=. Logins don't move: people sign in once more.
 try { const cq = new URLSearchParams(location.search).get('carry'); if (cq) { const o = JSON.parse(decodeURIComponent(escape(atob(cq)))); for (const k in o) if (/^jm\./.test(k) && typeof o[k] === 'string' && localStorage.getItem(k) == null) localStorage.setItem(k, o[k]); history.replaceState(null, '', location.pathname + location.hash); } } catch (e) { /* nothing to carry */ }
@@ -1440,12 +1440,14 @@ const VO = {
   get m() { try { return localStorage.getItem('jm.voice') || 'coach'; } catch (e) { return 'coach'; } },
   next() { const o = ['coach', 'hype', 'off'], m = o[(o.indexOf(VO.m) + 1) % 3]; try { localStorage.setItem('jm.voice', m); } catch (e) { /* private mode */ } track('voice_mode', { m }); return m; },
   // Coach mode plays the recorded coach when every sentence of the line is recorded; otherwise the phone speaks it.
-  say(t, cut) { if (!t || VO.m === 'off') return; if (VO.m === 'coach' && COACH.has(t)) { if (cut) try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) { /* none */ } return COACH.say(t, cut, () => VO.phone(t, cut)); } if (cut) COACH.stop(); VO.phone(t, cut); },
-  phone(t, cut) { if (!window.speechSynthesis) return; try { if (cut) speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'en-US'; u.rate = VO.m === 'hype' ? 1.12 : 1.02; u.pitch = VO.m === 'hype' ? 0.85 : 1;
+  // In a workout only recorded clips play. On iPhone the phone's own voice stops the music for a second every time it talks.
+  clips: false, miss: {},
+  say(t, cut) { if (!t || VO.m === 'off') return; if (VO.clips) { if (COACH.has(t)) return COACH.say(t, cut, () => {}); if (!VO.miss[t]) { VO.miss[t] = 1; track('coach_missing', { t: t.slice(0, 80) }); } return; } if (VO.m === 'coach' && COACH.has(t)) { if (cut) try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) { /* none */ } return COACH.say(t, cut, () => VO.phone(t, cut)); } if (cut) COACH.stop(); VO.phone(t, cut); },
+  phone(t, cut) { if (!window.speechSynthesis || VO.clips) return; try { if (cut) speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'en-US'; u.rate = VO.m === 'hype' ? 1.12 : 1.02; u.pitch = VO.m === 'hype' ? 0.85 : 1;
     let d = 0, tm = 0; const down = () => { if (d) return; d = 1; SND.duck(true); tm = setTimeout(up, 1500 + t.length * 110); }, up = () => { clearTimeout(tm); if (d !== 1) return; d = 2; SND.duck(false); }; u.onstart = down; u.onend = u.onerror = up; speechSynthesis.speak(u); } catch (e) { /* no speech */ } },
   stop() { try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) { /* none */ } COACH.stop(); },
 };
-document.addEventListener('click', e => { if (!e.target.closest || !e.target.closest('a[href*="?go=1"], .wo-go, [data-again]')) return; SND.unlock(woSlotOf(e.target)); try { if (window.speechSynthesis) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } } catch (x) { /* no voice */ } }, true);
+document.addEventListener('click', e => { if (!e.target.closest || !e.target.closest('a[href*="?go=1"], .wo-go, [data-again]')) return; SND.unlock(woSlotOf(e.target)); }, true);
 SND.init({ log: (n, p) => track(n, p) });
 const voChip = () => `<button class="vo-c" data-vo type="button">${VO.m === 'off' ? '🔇 Voice off' : VO.m === 'hype' ? '🎙️ Announcer voice' : '🔊 Coach voice'} <span class="mu">· tap to change</span></button>`;
 const voName = () => { const n = ((MYP && MYP.name) || '').trim().split(/\s+/); return n.length > 1 ? n[n.length - 1] : n[0] || 'The shooter'; };
@@ -1893,8 +1895,17 @@ function woSteps(w, lvl) {
     if (it.circuit) { const R = it.rounds || it[lvl]; for (let r = 1; r <= R; r++) it.items.forEach((x, j) => { const p = woParse(x.t || x[lvl]); S.push({ key: x.key, label: x.label, note: x.note || (j === 0 && r === 1 ? it.note : ''), p, set: `Round ${r} of ${R}`, rest: j === it.items.length - 1 ? (r < R ? it.rest : 0) : (x.rest || 0) }); }); continue; }
     const p = woParse(it.t || it[lvl]); for (let s = 1; s <= p.sets; s++) S.push({ key: it.key, label: it.label, note: it.note, p, set: `Set ${s} of ${p.sets}`, rest: it.rest });
   }
+  // New move every set: go round the moves, never the same kind twice in a row, instead of every set of one move before the next. Rests are shorter because that muscle gets a break while you do the others.
+  if (woMix() && !w.items.some(x => x.circuit)) {
+    const G = w.items.map(() => []); let k = 0; for (const it of w.items) { const n = woParse(it.t || it[lvl]).sets; G[w.items.indexOf(it)] = S.slice(k, k + n); k += n; }
+    const mx = Math.max(...G.map(g => g.length)), out = []; if (G.filter(g => g.length).length > 1 && mx > 1) {
+      for (let r = 0; r < mx; r++) { const left = G.map((g, gi) => ({ s: g[r], gi })).filter(x => x.s); while (left.length) { const p = out[out.length - 1], i = Math.max(0, left.findIndex(x => !p || (WOFAM(x.s.key) !== WOFAM(p.key) && x.s.key !== p.key))), x = left.splice(i, 1)[0].s; out.push({ ...x, set: `Round ${r + 1} of ${mx}`, rest: woRest(x.rest) }); } }
+      out[out.length - 1].rest = 0; return out; } }
   S[S.length - 1].rest = 0; return S;
 }
+const woMix = () => { try { return localStorage.getItem('jm.woorder') !== 'sets'; } catch (e) { return true; } };
+const WOFAM = k => /squat|snap|wall_sit|sit/.test(k) && !/split|skater/.test(k) ? 'squat' : /lunge|split|skater_sq/.test(k) ? 'lunge' : /bridge|rdl|ham_/.test(k) ? 'hinge' : /push|plank_tap|shoulder_tap/.test(k) ? 'push' : /plank|dead|hollow|vup|bird|mtn/.test(k) ? 'core' : /yw|super|towel/.test(k) ? 'pull' : k;
+const woRest = r => r >= 90 ? 60 : r >= 60 ? 30 : r >= 45 ? 30 : r;
 const woSecs = p => { const mi = p.text && /([\d.]+) mi/.exec(p.text); return mi ? +mi[1] * 540 : p.text ? (/yd/.test(p.text) ? 12 : /max/.test(p.text) ? 40 : 30) : (p.secs || p.n * 3.5) * (p.side ? 2 : 1); };
 const woMins = (w, lvl) => Math.max(5, Math.round(woSteps(w, lvl).reduce((a, s) => a + woSecs(s.p) + 8 + s.rest, 0) / 60));
 const woNm = (s, WEX) => s.label || WEX[s.key].name;
@@ -2012,8 +2023,8 @@ async function workoutPage(id) {
   const lvl = woLvl(); track('workout_view', { w: id, lvl });
   const row = (x, circ) => { const e = WEX[x.key]; const p = woParse(x.t || x[lvl]); return `<details class="wo-mv"><summary><span class="wo-fig">${e.svg}</span><span><b>${esc(x.label || e.name)}</b><span class="mu">${circ ? woTgt(p) : `${p.sets} x ${woTgt(p)}`}${x.note ? ' · ' + esc(x.note) : ''}</span></span></summary>${woHow(e)}</details>`; };
   V.innerHTML = `<a class="mu" href="${w.book ? '#/journey' : '#/workouts'}">‹ ${w.book ? 'Journey' : 'Workouts'}</a><span class="wo-day" style="display:block;margin-top:10px">${esc(w.day)}${w.book ? ' · Journey' : ` · ${lvl === 'p' ? 'Pro' : 'Rookie'}`}</span><h1 style="margin-top:2px">${esc(w.name)}</h1><p class="mu">${esc(w.blurb)}</p><p class="wo-meta">⏱ About ${woMins(w, lvl)} min · 🏠 ${esc(w.space)}</p>
-    <label class="wo-camt"><input type="checkbox" data-cam ${woCamOn() ? 'checked' : ''}> <span><b>📷 Camera counts my reps</b><span class="mu">Prop your phone up, step back, and Jamoja counts squats, lunges, push-ups and jumps for you.</span></span></label>
-    <button class="btn w wo-go">Start workout</button><p class="mu" style="font-size:13px;margin:8px 0 4px">Start with 2 to 3 minutes of easy movement: jumping jacks, inchworms and a few bodyweight squats.</p>
+    <label class="wo-camt"><input type="checkbox" data-cam ${woCamOn() ? 'checked' : ''}> <span><b>📷 Camera counts my reps</b><span class="mu">Prop your phone up and Jamoja counts squats, lunges, push-ups and jumps for you. The picture stays on your phone. It is never recorded or uploaded.</span></span></label>
+    <button class="btn w wo-go">Start workout</button><p class="mu" style="font-size:13px;margin:8px 0 4px">Start with 2 to 3 minutes of easy movement: jumping jacks, inchworms and a few bodyweight squats. Stop if anything hurts, and check with a doctor first if you have an injury or a health condition. Young athletes should train with an adult around.</p>
     <h2>The moves <span class="mu" style="font-size:14px;font-weight:600">tap one to see how</span></h2>
     ${w.items.map(it => it.circuit ? `<div class="wo-circ"><b>Circuit · ${it.rounds || it[lvl]} rounds</b><span class="mu">${it.note ? esc(it.note) + ' ' : ''}Rest ${it.rest} sec after each round.</span>${it.items.map(x => row(x, true)).join('')}</div>` : row(it)).join('')}
     ${w.after ? `<p class="mu">${esc(w.after)}</p>` : ''}${woBook(BOOK)}`;
@@ -2025,69 +2036,106 @@ const PEP = {
   push: ['Come on. Stay with me.', "Keep going. You've got more in you.", "Don't rush it. Do it right.", 'This is the part where people quit. Not you.', "Nobody's watching. That's why it counts.", "Breathe. You've got this.", "Fourth quarter. You're tired. Finish anyway.", 'Own every rep.', "Hard work beats talent when talent doesn't work hard.", "You're stronger than you were yesterday."],
   rest: ['Shake it out. Get your breath back.', "Good set. That's how it's done.", 'Get some water if you need it.', 'Think about the next set. See it before you do it.', "One step at a time. That's how you get there.", "You could be on the couch right now. You're not."],
 };
-// The music bar at the bottom of a workout: what's playing, like, pause, next, and the coach switch.
-function woMusic() {
+// ---- The player. IC: its icons. Used by the bar in a workout, the full player sheet and the songs page.
+const MI = { like: '<path d="M12 20.5S3.5 15.4 3.5 9.3A4.6 4.6 0 0 1 12 6.8a4.6 4.6 0 0 1 8.5 2.5c0 6.1-8.5 11.2-8.5 11.2z"/>', prev: '<path d="M18 5l-9 7 9 7zM5.4 5H8v14H5.4z"/>', next: '<path d="M6 5l9 7-9 7zM16 5h2.6v14H16z"/>', play: '<path d="M8 5l11 7-11 7z"/>', pause: '<path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/>' };
+const mib = (k, lab, o = {}) => `<button type="button" data-m="${o.m || k}" aria-label="${lab}"${o.on != null ? ` aria-pressed="${!!o.on}"` : ''} class="${o.c || ''}${o.on ? ' on' : ''}"><svg viewBox="0 0 24 24" class="${k === 'like' ? '' : 'f'}">${MI[k]}</svg></button>`;
+const mss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+function mAct(k, b) { const c = SND.now; if (k === 'play') SND.toggle(); else if (k === 'next') SND.next(); else if (k === 'prev') SND.prev(); else if (k === 'like' && c) SND.like(c.id); else if (k === 'dj') { SND.dj = !SND.dj; toast(SND.dj ? 'Songs blend into each other' : 'Songs play one at a time'); } else if (k === 'q') SND.jump(b.dataset.id); else return false; return true; }
+// The full player: cover, position, controls, and what's coming up.
+function musicPlayer() {
+  const el = document.createElement('div'); el.className = 'mp'; let drag = false;
+  const draw = () => { const c = SND.now, on = SND.playing; if (!c) { el.innerHTML = ''; return; } const hue = [...c.id].reduce((a, x) => a * 31 + x.charCodeAt(0) >>> 0, 7) % 360, up = SND.queue.slice(1, 7);
+    el.innerHTML = `<div class="mp-art ${on ? 'on' : ''}" style="--h:${hue}" aria-hidden="true">${'<i></i>'.repeat(9)}</div><div class="mp-t"><span><b>${esc(c.n)}</b><span>${esc(c.by)} · ${esc(c.m)} · ${c.bpm} BPM</span></span>${mib('like', 'Like this song', { on: SND.liked(c.id) })}</div>
+      <input type="range" class="mp-r" min="0" max="1000" value="0" aria-label="Position in the song"><div class="mp-s"><span>0:00</span><span>${mss(c.secs)}</span></div>
+      <div class="mp-c">${mib('prev', 'Song before')}${mib(on ? 'pause' : 'play', on ? 'Pause' : 'Play', { m: 'play', c: 'big' })}${mib('next', 'Next song')}</div>
+      <button type="button" class="mp-dj ${SND.dj ? 'on' : ''}" data-m="dj" aria-pressed="${SND.dj}"><b>DJ mix</b><span>${SND.dj ? 'On. Songs blend on the beat.' : 'Off. Songs play one at a time.'}</span><i></i></button>
+      ${up.length ? `<h2>Up next</h2><div class="mp-q">${up.map(s => `<button type="button" data-m="q" data-id="${s.id}"><b>${esc(s.n)}</b><span>${esc(s.m)} · ${s.bpm} BPM</span></button>`).join('')}</div>` : ''}`; time(); };
+  const time = () => { const r = el.querySelector('.mp-r'); if (!r || drag) return; const { at, of } = SND.time; r.value = of ? Math.round(at / of * 1000) : 0; r.style.setProperty('--p', r.value / 10 + '%'); el.querySelector('.mp-s span').textContent = mss(Math.min(at, of)); };
+  el.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b && mAct(b.dataset.m, b)) e.stopPropagation(); });
+  el.addEventListener('input', e => { if (e.target.matches('.mp-r')) { drag = true; e.target.style.setProperty('--p', e.target.value / 10 + '%'); } }); el.addEventListener('change', e => { if (e.target.matches('.mp-r')) { drag = false; SND.seek(e.target.value / 1000); } });
+  const off = SND.on(draw), tm = setInterval(time, 500); draw(); return { el, off() { off(); clearInterval(tm); } };
+}
+// The music bar at the bottom of a workout. Tap the song name to open the full player.
+function woMusic(open) {
   const el = document.createElement('div'); el.className = 'wop-mus'; if (!SND.songs.length) el.hidden = true;
-  const coach = () => VO.m !== 'off';
-  const draw = () => { const c = SND.now, on = SND.playing; el.innerHTML = `<span class="wm-eq ${on ? 'on' : ''}" aria-hidden="true"><i></i><i></i><i></i></span><span class="wm-t">${SND.playing && c ? `<b>${esc(c.n)}</b><span>${esc(c.by)}</span>` : '<b>Music off</b><span>Tap play to turn it on</span>'}</span>
-    ${SND.playing && c ? `<button data-m="like" aria-label="Like this song" aria-pressed="${SND.liked(c.id)}" class="${SND.liked(c.id) ? 'on' : ''}"><svg viewBox="0 0 24 24"><path d="M12 20.5S3.5 15.4 3.5 9.3A4.6 4.6 0 0 1 12 6.8a4.6 4.6 0 0 1 8.5 2.5c0 6.1-8.5 11.2-8.5 11.2z"/></svg></button>` : ''}
-    <button data-m="play" aria-label="${on ? 'Pause music' : 'Play music'}"><svg viewBox="0 0 24 24" class="f">${on ? '<path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/>' : '<path d="M8 5l11 7-11 7z"/>'}</svg></button>
-    ${SND.playing && c ? '<button data-m="next" aria-label="Next song"><svg viewBox="0 0 24 24" class="f"><path d="M6 5l9 7-9 7zM16 5h2.6v14H16z"/></svg></button>' : ''}
-    <button data-m="coach" class="wm-c ${coach() ? 'on' : ''}" aria-pressed="${coach()}" aria-label="Coach voice ${coach() ? 'on' : 'off'}">Coach</button>`; };
-  el.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; e.stopPropagation(); const k = b.dataset.m;
-    if (k === 'play') SND.toggle(); else if (k === 'next') SND.next(); else if (k === 'like') SND.like(SND.now.id);
-    else { try { localStorage.setItem('jm.voice', coach() ? 'off' : 'coach'); } catch (x) { /* private mode */ } if (!coach()) VO.stop(); else VO.say('Coach on.', true); track('voice_mode', { m: VO.m }); draw(); } });
+  const draw = () => { const c = SND.now, on = SND.playing, have = c && (on || SND.time.at > 0); el.innerHTML = `<button type="button" class="wm-o" data-m="open" aria-label="Open the music player"><span class="wm-eq ${on ? 'on' : ''}" aria-hidden="true"><i></i><i></i><i></i></span><span class="wm-t">${have ? `<b>${esc(c.n)}</b><span>${on ? esc(c.by) : 'Paused'}</span>` : '<b>Music off</b><span>Tap play to turn it on</span>'}</span></button>
+    ${have ? mib('like', 'Like this song', { on: SND.liked(c.id) }) + mib('prev', 'Song before') : ''}${mib(on ? 'pause' : 'play', on ? 'Pause music' : 'Play music', { m: 'play' })}${have ? mib('next', 'Next song') : ''}`; };
+  el.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; e.stopPropagation(); if (b.dataset.m === 'open') open(); else mAct(b.dataset.m, b); });
   const off = SND.on(draw); draw(); return { el, off };
 }
-// Every workout song, to play on its own.
+// A small bar that follows you around Jamoja while songs play outside a workout.
+let MBAR = null;
+function miniBar() {
+  const show = SND.where === 'songs' && SND.now && !/^#\/songs/.test(location.hash) && !document.querySelector('.wop');
+  if (!show) { if (MBAR) { MBAR.off(); MBAR.el.remove(); MBAR = null; } return; } if (MBAR) return;
+  MBAR = woMusic(() => go('#/songs')); MBAR.el.classList.add('mbar'); const x = document.createElement('button'); const add = () => { if (!MBAR || MBAR.el.contains(x)) return; x.type = 'button'; x.textContent = '✕'; x.setAttribute('aria-label', 'Stop music'); x.onclick = e => { e.stopPropagation(); SND.stop(); miniBar(); }; MBAR.el.append(x); }; document.body.append(MBAR.el); add(); const o2 = SND.on(() => setTimeout(add, 0)), o1 = MBAR.off; MBAR.off = () => { o1(); o2(); };
+}
+SND.on(() => setTimeout(miniBar, 0)); addEventListener('hashchange', () => setTimeout(miniBar, 50));
+addEventListener('jm-cam', () => { if (SND.where === 'songs') SND.stop(); }); // a drill is starting
+document.addEventListener('play', e => { if (SND.where === 'songs' && SND.playing && e.target && !e.target.muted && e.target.volume > 0) SND.toggle(false); }, true); // a video with sound
+// The music page: play the workout mix, or any song.
 function songsPage() {
-  const SL = [['core', 'High energy'], ['speed', 'Fast and hard'], ['warm', 'Warm up'], ['strength', 'Heavy'], ['recover', 'Recovery']];
-  track('songs_view', {});
-  const draw = () => { V.innerHTML = `<a class="mu" href="#/workouts">‹ Workouts</a><h1 style="margin-top:8px">Workout songs</h1><p class="mu" style="margin-top:-4px">Original music by AnisBuilds, made for training. Each workout picks its own mix. Like the ones you want to hear more of.</p>
-    ${SL.map(([k, n]) => { const a = SND.songs.filter(s => s.slot === k); return a.length ? `<h2>${n}</h2><div class="list sg">${a.map(s => { const c = SND.now && SND.now.id === s.id && SND.playing; return `<div class="sg-r ${c ? 'on' : ''}"><button class="sg-p" data-p="${s.id}" aria-label="${c ? 'Pause' : 'Play'} ${esc(s.n)}"><svg viewBox="0 0 24 24">${c ? '<path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/>' : '<path d="M8 5l11 7-11 7z"/>'}</svg></button><span><b>${esc(s.n)}</b><span class="mu">${esc(s.m)} · ${s.bpm} BPM · ${Math.floor(s.secs / 60)}:${String(s.secs % 60).padStart(2, '0')}</span></span><button class="sg-l ${SND.liked(s.id) ? 'on' : ''}" data-l="${s.id}" aria-label="Like ${esc(s.n)}" aria-pressed="${SND.liked(s.id)}"><svg viewBox="0 0 24 24"><path d="M12 20.5S3.5 15.4 3.5 9.3A4.6 4.6 0 0 1 12 6.8a4.6 4.6 0 0 1 8.5 2.5c0 6.1-8.5 11.2-8.5 11.2z"/></svg></button></div>`; }).join('')}</div>` : ''; }).join('')}`;
-    V.querySelectorAll('[data-p]').forEach(b => b.onclick = () => SND.preview(b.dataset.p)); V.querySelectorAll('[data-l]').forEach(b => b.onclick = () => SND.like(b.dataset.l)); };
-  const off = SND.on(draw); draw(); addEventListener('hashchange', () => { off(); SND.stop(); }, { once: true });
+  const SL = [['core', 'High energy'], ['speed', 'Fast and hard'], ['warm', 'Warm up'], ['strength', 'Heavy'], ['recover', 'Recovery']], all = SL.flatMap(([k]) => SND.songs.filter(s => s.slot === k)), mine = () => SND.songs.filter(s => SND.liked(s.id));
+  track('songs_view', {}); const P = musicPlayer();
+  V.innerHTML = `<a class="mu" href="#/workouts">‹ Workouts</a><h1 style="margin-top:8px">Music</h1><p class="mu" style="margin-top:-4px">Original songs by AnisBuilds, mixed for training.</p><div class="sg-pl"></div><div class="sg-mx"><button type="button" class="btn" data-mix="core">▶ Workout mix</button><button type="button" class="btn g" data-mix="speed">▶ Fast mix</button><button type="button" class="btn g" data-mix="recover">▶ Recovery</button></div><div class="sg-l0"></div>`;
+  V.querySelector('.sg-pl').append(P.el); const L = V.querySelector('.sg-l0');
+  const row = s => { const c = SND.now && SND.now.id === s.id && SND.playing && SND.where === 'songs'; return `<div class="sg-r ${c ? 'on' : ''}"><button class="sg-p" data-p="${s.id}" aria-label="${c ? 'Pause' : 'Play'} ${esc(s.n)}"><svg viewBox="0 0 24 24">${c ? MI.pause : MI.play}</svg></button><span><b>${esc(s.n)}</b><span class="mu">${esc(s.m)} · ${s.bpm} BPM · ${mss(s.secs)}</span></span><button class="sg-l ${SND.liked(s.id) ? 'on' : ''}" data-l="${s.id}" aria-label="Like ${esc(s.n)}" aria-pressed="${SND.liked(s.id)}"><svg viewBox="0 0 24 24">${MI.like}</svg></button></div>`; };
+  const draw = () => { const m = mine(); L.innerHTML = [...(m.length ? [['Songs you like', m]] : []), ...SL.map(([k, n]) => [n, SND.songs.filter(s => s.slot === k)])].filter(x => x[1].length).map(([n, a]) => `<h2>${n}</h2><div class="list sg">${a.map(row).join('')}</div>`).join(''); };
+  V.onclick = null; L.addEventListener('click', e => { const p = e.target.closest('[data-p]'), l = e.target.closest('[data-l]'); if (p) SND.preview(p.dataset.p, all); else if (l) SND.like(l.dataset.l); });
+  V.querySelectorAll('[data-mix]').forEach(b => b.onclick = () => { SND.mix(b.dataset.mix); scrollTo({ top: 0, behavior: 'smooth' }); });
+  const off = SND.on(draw); draw(); addEventListener('hashchange', () => { off(); P.off(); }, { once: true });
 }
 function woPlay(w, WEX, lvl, useCam) {
   const S = woSteps(w, lvl); let i = 0, t = 0, tm = 0, paused = false, resting = false, done = false; const t0 = Date.now(); let pts = 0, skips = 0;
   // Runs: a stopwatch counts up while you run, and the time goes on the finish screen.
   let runT0 = 0, runTm = 0; const runs = []; const isRun = s => !!(s.p.text && / mi\b/.test(s.p.text));
   const runClock = () => { clearInterval(runTm); runTm = setInterval(() => { const c = el.querySelector('.wop-run'); if (c && runT0) c.textContent = clock(Math.round((Date.now() - runT0) / 1000)); }, 1000); };
-  const el = document.createElement('div'); el.className = 'wop wcam' + (useCam ? '' : ' nocam'); el.innerHTML = '<div class="wop-cam">' + (useCam ? '<div class="wop-feed"></div>' : '') + '<div class="wop-demo"></div><button class="wop-cnt" data-rep hidden></button><div class="wop-tip" hidden></div></div><div class="wop-ui"></div>'; const UI = el.querySelector('.wop-ui'); document.body.append(el);
+  const el = document.createElement('div'); el.className = 'wop wcam' + (useCam ? '' : ' nocam'); el.innerHTML = '<div class="wop-cam">' + (useCam ? '<div class="wop-feed"></div>' : '') + '<div class="wop-demo"></div><div class="wop-ph" aria-hidden="true"></div><button class="wop-cnt" data-rep hidden></button><div class="wop-tip" hidden></div></div><div class="wop-ui"></div>'; const UI = el.querySelector('.wop-ui'); document.body.append(el); if (window.ResizeObserver) new ResizeObserver(() => el.style.setProperty('--hud', Math.max(0, UI.offsetHeight - 38) + 'px')).observe(UI);
   const jd = WOMOD && WOMOD.JOURNEY.find(x => x.id === w.id); SND.start({ id: w.id, kind: jd ? jd.kind : '' });
-  const mus = woMusic(); el.append(mus.el); let pushI = 0, setAt = Date.now(), pushed = false; document.documentElement.style.overflow = 'hidden'; R.keepAwake(true); track('workout_start', { w: w.id, lvl });
+  VO.clips = true; if (MBAR) miniBar(); const mus = woMusic(() => openPlayer()); el.append(mus.el); let pushI = 0, setAt = Date.now(), pushed = false; document.documentElement.style.overflow = 'hidden'; R.keepAwake(true); track('workout_start', { w: w.id, lvl });
   const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   // Camera: counts reps for moves it can judge. If it can't start, the workout carries on with the Done button.
   let CAM = null, C = null, got = 0, goal = 0, outAt = 0, wcm = null, setup = !!useCam, seenN = 0;
   const inPic = lm => !!lm && [0, 11, 12].every(k => (lm[k].visibility || 0) > 0.6); // head and shoulders are enough
-  const noCam = () => { useCam = false; camStop(); el.classList.add('nocam'); const f = el.querySelector('.wop-feed'); if (f) f.remove(); };
+  const noCam = () => { useCam = false; camStop(); el.classList.add('nocam'); el.classList.remove('camoff'); setTimeout(look, 0); const f = el.querySelector('.wop-feed'); if (f) f.remove(); };
   // The workout partner does every move with you. When the camera can't see you, or can't judge the move, the partner sets the pace and the count follows it.
   let PT = null, lead = false, leadTm = 0, seenAt = 0, ptMod = null, repsDone = 0;
   const showMove = () => { const s = setup ? S[0] : resting ? S[i + 1] : S[i]; if (!s) return; const dm = el.querySelector('.wop-demo'), e = WEX[s.key]; if (!dm) return; el.classList.toggle('floor', !!ptMod && ptMod.isFloor(s.key));
     if (!PT || PT.set({ key: s.key, label: s.label || '', note: s.note || '', secs: s.p.secs }) === false) { if (!PT) dm.innerHTML = e.svg; return; } PT.paused = false; PT.flip(false); };
-  import('./partner.js?v=' + APP_V).then(M => { if (done || !el.isConnected) return; const dm = el.querySelector('.wop-demo'); dm.innerHTML = ''; PT = M.createPartner(dm, { onRep: () => { if (lead && !paused && !resting && !done && !setup) rep('partner'); } }); ptMod = M; showMove(); }).catch(e => track('partner_off', { e: String(e).slice(0, 120) }));
+  import('./partner.js?v=' + APP_V).then(M => { if (done || !el.isConnected) return; const dm = el.querySelector('.wop-demo'); dm.innerHTML = ''; PT = M.createPartner(dm, { onRep: () => { if (lead && !paused && !resting && !done && !setup) rep('partner'); } }); ptMod = M; showMove(); look(); }).catch(e => track('partner_off', { e: String(e).slice(0, 120) }));
+  // What's on screen: you with the partner beside you, side by side, the partner big, or just you. At rest the partner always steps forward to show the next move.
+  const pref = (k, d) => { try { return localStorage.getItem('jm.' + k) || d; } catch (e) { return d; } }, setPref = (k, v) => { try { localStorage.setItem('jm.' + k, v); } catch (e) { /* private mode */ } };
+  const look = () => { const v0 = useCam ? pref('woview', 'me') : 'coach', off = el.classList.contains('camoff'), v = off && v0 !== 'split' ? 'coach' : v0 === 'me' && resting ? 'coach' : v0; for (const k of ['me', 'split', 'coach', 'solo']) el.classList.toggle('v-' + k, k === v); el.classList.toggle('pl', pref('woside', 'r') === 'l'); if (PT) PT.cutout(v === 'me'); if (CAM) CAM.lines = pref('wolines', '1') === '1'; };
+  const phTm = setInterval(() => { const b = el.querySelector('.wop-ph'); if (!b) return; const q = PT && !resting && !setup && !paused && !done ? PT.phase : null, x = q && q.t ? q.t + (q.n > 0 ? ' ' + q.n : '') : ''; if (b.textContent !== x) { b.textContent = x; b.classList.toggle('hot', /!/.test(x)); } }, 80);
+  let PL = null; const sheet = html => { const s = document.createElement('div'); s.className = 'wop-sheet wop-opt'; s.innerHTML = `<div class="wop-shc"><button type="button" class="wop-shx" data-shx aria-label="Close">✕</button>${html}</div>`; s.addEventListener('click', e => { if (e.target === s || e.target.closest('[data-shx]')) { e.stopPropagation(); if (PL) { PL.off(); PL = null; } s.remove(); } }); el.appendChild(s); return s; };
+  const openPlayer = () => { PL = musicPlayer(); sheet('').querySelector('.wop-shc').append(PL.el); };
+  const openOpts = () => { const s = sheet('<h2>Your screen</h2><div class="wop-vs"></div><div class="wop-tg"></div>'); const V4 = [['me', 'Me + partner'], ['split', 'Side by side'], ['coach', 'Partner big'], ['solo', 'Just me']];
+    const dr = () => { const v = pref('woview', 'me'); s.querySelector('.wop-vs').innerHTML = V4.map(([k, n]) => `<button type="button" data-vw="${k}" class="${v === k ? 'on' : ''}" aria-pressed="${v === k}"${useCam ? '' : ' disabled'}><i class="vi-${k}"><b></b><u></u></i>${n}</button>`).join('');
+      const T = [...(useCam ? [['wolines', 'Lines on my body', 'Shows what the camera tracks', pref('wolines', '1') === '1'], ['woside', 'Partner on the left', 'Moves your partner to the other corner', pref('woside', 'r') === 'l']] : []), ['voice', 'Coach voice', 'Counts reps and calls the next move', VO.m !== 'off'], ['woorder', 'New move every set', 'Off: finish all sets of one move first. Starts with your next workout', woMix()]];
+      s.querySelector('.wop-tg').innerHTML = T.map(([k, n, d, on]) => `<button type="button" data-tg2="${k}" role="switch" aria-checked="${on}" class="${on ? 'on' : ''}"><span><b>${n}</b><span>${d}</span></span><i></i></button>`).join(''); }; dr();
+    s.addEventListener('click', e => { const v = e.target.closest('[data-vw]'), k = e.target.closest('[data-tg2]'); if (!v && !k) return; e.stopPropagation(); if (v) { setPref('woview', v.dataset.vw); track('workout_view_mode', { v: v.dataset.vw }); } else { const n = k.dataset.tg2, on = k.getAttribute('aria-checked') !== 'true'; if (n === 'voice') { setPref('voice', on ? 'coach' : 'off'); if (!on) VO.stop(); } else setPref(n, n === 'woside' ? (on ? 'l' : 'r') : n === 'woorder' ? (on ? 'mix' : 'sets') : on ? '1' : '0'); track('workout_opt', { n, on }); } dr(); look(); }); };
   const camStop = () => { try { CAM && CAM.stop(); } catch (e) { /* closed */ } CAM = null; };
   const cnt = () => { const b = el.querySelector('.wop-cnt'); if (!b) return; b.hidden = !goal || resting || setup; b.innerHTML = `<b>${got}</b> / ${goal}<small>tap to add</small>`; };
-  const how = () => { const p = el.querySelector('.wop-ct'); if (!p) return; const x = lead ? 'Keep up with your partner' : useCam && C ? (C.mode === 'none' ? 'Looking for you…' : '📷 Counting your reps') : ''; if (p.textContent !== x) p.textContent = x; };
+  const how = () => { const p = el.querySelector('.wop-ct'); if (!p) return; const nt = S[i] && S[i].note, x = !goal ? nt || '' : lead ? (nt || 'Keep up with your partner') : useCam && C ? (C.mode === 'none' ? 'Looking for you…' : '📷 Counting your reps') : nt || ''; if (p.textContent !== x) p.textContent = x; };
   // One rep, from the camera, the partner's pace, or a tap.
   const rep = by => { if (!goal || done || resting || got >= goal) return; got++; repsDone++; cnt(); VO.say(String(got), true); const s = S[i]; if (s.p.side && got === s.p.n) { VO.say('Switch sides', false); if (PT) PT.flip(true); }
     if (got >= goal) { goal = 0; C = null; lead = false; clearTimeout(leadTm); track('set_counted', { by, k: s.key }); pts++; setTimeout(() => { if (!done && !resting) afterSet(); }, by === 'partner' ? 1400 : 600); } };
-  const onLm = (lm, ar) => {
+  let lmAt = 0; const onLm = (lm, ar) => { lmAt = Date.now();
     if (setup) { seenN = inPic(lm) ? seenN + 1 : 0; const st = el.querySelector('.wop-setst'); if (st) { st.textContent = seenN ? "Got you. Let's go…" : 'Looking for you…'; st.classList.toggle('ok', seenN > 0); } if (seenN > 14) startUp(true); return; }
     if (!C || resting || done || paused) return; const hit = C.feed(lm, ar); if (C.inView) { seenAt = Date.now(); if (lead) lead = false; } else if (!lead && Date.now() - Math.max(seenAt, setAt + 1500) > 3500) goLead(); // can't see you: the partner carries the count
     how(); if (hit) rep('camera');
   };
   const goLead = () => { if (done || resting || setup || !goal) return; lead = true; if (PT) PT.restart(); how(); };
   const startUp = seen => { if (!setup) return; setup = false; VO.say(seen ? "You're in. Let's go." : '', true); draw(); announce(); armCounter(); };
-  if (useCam) import('./wocam.js?v=' + APP_V).then(async M => { wcm = M; CAM = await M.startCam({ host: el.querySelector('.wop-feed'), onFrame: onLm, onLost: (n, cut) => { if (cut && SND.camLost()) track('music_cam_off', { w: w.id, n }); }, onBack: () => { if (SND.camBack()) track('music_cam_back', { w: w.id }); }, log: x => track('wocam', x) }); if (done) camStop(); else if (!setup) { draw(); armCounter(); } }).catch(e => { toast('The camera is not available. Follow your partner instead.'); noCam(); if (setup) startUp(false); else { draw(); armCounter(); } });
+  if (useCam) import('./wocam.js?v=' + APP_V).then(async M => { wcm = M; CAM = await M.startCam({ host: el.querySelector('.wop-feed'), onFrame: onLm, onLost: () => { el.classList.add('camoff'); look(); }, onBack: () => { el.classList.remove('camoff'); look(); }, log: x => track('wocam', x) }); look(); if (done) camStop(); else if (!setup) { draw(); armCounter(); } }).catch(e => { toast('The camera is not available. Follow your partner instead.'); noCam(); if (setup) startUp(false); else { draw(); armCounter(); } });
   const armCounter = () => { const s = S[i], R1 = wcm && wcm.WCOUNT[s.key]; clearTimeout(leadTm); C = null; lead = false; got = 0; seenAt = 0; goal = !resting && !setup && s.p.n ? s.p.n * (s.p.side ? 2 : 1) : 0;
     if (goal && useCam && R1) C = wcm.tracker(R1[0]); if (goal && !C) leadTm = setTimeout(goLead, 4500); // time to hear the move before the count starts
     cnt(); how(); };
   const onNav = () => close(); addEventListener('hashchange', onNav); // back swipe or any page change ends the workout screen
   const ptStop = () => { clearTimeout(leadTm); try { PT && PT.stop(); } catch (e) { /* gone */ } PT = null; };
-  const close = () => { done = true; ptStop(); removeEventListener('hashchange', onNav); camStop(); clearInterval(tm); clearInterval(runTm); clearInterval(pep); VO.stop(); SND.stop(); mus.off(); R.keepAwake(false); el.remove(); document.documentElement.style.overflow = ''; };
+  const close = () => { done = true; VO.clips = false; clearInterval(phTm); if (PL) { PL.off(); PL = null; } ptStop(); removeEventListener('hashchange', onNav); camStop(); clearInterval(tm); clearInterval(runTm); clearInterval(pep); VO.stop(); SND.stop(); mus.off(); R.keepAwake(false); el.remove(); document.documentElement.style.overflow = ''; };
   const finish = async () => {
-    done = true; const song = SND.top() || SND.now; let hero = null; try { const k = [...S.slice(0, i + 1)].reverse().find(s => s.p.n && /squat|lunge|jump|push|snap|rdl|sprint/.test(s.key)) || S[0]; hero = PT ? PT.snap({ key: k.key, label: '' }, 1080, 860) : null; } catch (e) { hero = null; } ptStop(); camStop(); clearInterval(tm); clearInterval(pep); SND.rest(true); const secs = Math.min(7200, Math.round((Date.now() - t0) / 1000)); const clean = skips === 0, bonus = clean ? 10 : 0, counts = pts >= Math.ceil(S.length / 2); track('workout_done', { w: w.id, lvl, secs, pts, skips, song: song ? song.id : null, music: SND.musicOn });
+    done = true; clearInterval(phTm); if (PL) { PL.off(); PL = null; } const song = SND.top() || SND.now; let hero = null; try { const k = [...S.slice(0, i + 1)].reverse().find(s => s.p.n && /squat|lunge|jump|push|snap|rdl|sprint/.test(s.key)) || S[0]; hero = PT ? PT.snap({ key: k.key, label: '' }, 1080, 860) : null; } catch (e) { hero = null; } ptStop(); camStop(); clearInterval(tm); clearInterval(pep); SND.rest(true); const secs = Math.min(7200, Math.round((Date.now() - t0) / 1000)); const clean = skips === 0, bonus = clean ? 10 : 0, counts = pts >= Math.ceil(S.length / 2); track('workout_done', { w: w.id, lvl, secs, pts, skips, song: song ? song.id : null, music: SND.musicOn });
     const card = o => woStoryCard({ w, hero, fig: WEX[S[0].key].svg, sets: pts, reps: repsDone, mins: Math.max(1, Math.round(secs / 60)), song: SND.musicOn ? song : null, ...o });
     // The share button opens the phone's own share sheet with the picture, so it can go to Instagram, TikTok, Messages or the camera roll.
     const shareBox = '<div class="wop-share" hidden><img alt="Your workout card"><button class="btn w" data-share>Share my workout</button></div>';
@@ -2110,27 +2158,29 @@ function woPlay(w, WEX, lvl, useCam) {
     if (t === 3) VO.say('3', true); else if (t === 2) VO.say('2', true); else if (t === 1) VO.say('1', true);
     if (t <= 0) { clearInterval(tm); if (!resting) pts++; resting ? next() : afterSet(); } };
   const startClock = n => { clearInterval(tm); t = n; tm = setInterval(tick, 1000); };
-  const afterSet = () => { clearTimeout(leadTm); C = null; lead = false; goal = 0; cnt(); const s = S[i]; if (i === S.length - 1) return finish(); if (s.rest) { resting = true; pushed = false; SND.rest(true); t = s.rest; draw(); startClock(s.rest); VO.say(`Rest ${s.rest} seconds. Next up. ${woNm(S[i + 1], WEX)}.`, true); } else next(); };
+  const afterSet = () => { clearTimeout(leadTm); C = null; lead = false; goal = 0; cnt(); const s = S[i]; if (i === S.length - 1) return finish(); if (s.rest) { resting = true; el.classList.remove('clean'); pushed = false; SND.rest(true); if (S[i + 1].key !== s.key) SND.cue(s.rest); t = s.rest; draw(); startClock(s.rest); VO.say(`Rest ${s.rest} seconds. Next up. ${woNm(S[i + 1], WEX)}.`, true); } else next(); };
   const next = () => { resting = false; SND.rest(false); setAt = Date.now(); pushed = false; i++; if (i >= S.length) return finish(); draw(); announce(); armCounter(); };
   const announce = () => { const s = S[i]; if (isRun(s)) { runT0 = Date.now(); runClock(); } VO.say(`${woNm(s, WEX)}. ${woTgt(s.p)}${s.note ? '. ' + s.note : ''}.`, true); if (s.p.secs) startClock(s.p.secs * (s.p.side ? 2 : 1)); if (PT) PT.restart(); };
   const restNext = () => { const n = S[i + 1]; if (!n) return ''; const e = WEX[n.key], nm = woNm(n, WEX), k = S.findIndex((q, j) => j > i + 1 && woNm(q, WEX) !== nm), th = k > 0 ? S[k] : null;
-    return `<div class="wop-nx"><span class="wo-day">UP NEXT · ${esc(n.set)}</span><b>${esc(nm)}</b><span>${woTgt(n.p)}</span><p>${esc(n.note || (e.cues && e.cues[0]) || '')}</p></div><button class="btn w g" data-skip>Skip rest</button>${th ? `<div class="wop-th"><i>${WEX[th.key].svg}</i><span><span class="mu">After that</span><b>${esc(woNm(th, WEX))}</b><span class="mu">${woTgt(th.p)}</span></span></div>` : ''}`; };
+    return `<div class="wop-nx"><span class="wo-day">UP NEXT · ${esc(n.set)}</span><b>${esc(nm)}</b><span>${woTgt(n.p)}</span><p>${esc(n.note || (e.cues && e.cues[0]) || '')}</p></div><div class="wop-btns"><button class="btn g" data-more>+15 sec</button><button class="btn" data-skip>Skip rest</button></div>${th ? `<p class="wop-aft">Then <b>${esc(woNm(th, WEX))}</b></p>` : ''}`; };
   const draw = () => {
     if (done) return; const s = S[i], e = WEX[s.key], nx = S[i + 1] && WEX[S[i + 1].key];
     const pct = Math.round(i / S.length * 100);
-    el.classList.toggle('resting', !!resting); el.classList.toggle('setup', !!setup);
+    el.classList.toggle('resting', !!resting); el.classList.toggle('setup', !!setup); look();
     if (setup) { UI.innerHTML = `<div class="wop-top"><button class="wop-x" data-x aria-label="End workout">✕ End</button><span>${esc(w.name)}</span><span></span></div><div class="wop-setup"><h2>Get in position</h2><p>Prop your phone up so it can see your <b>head and shoulders</b>. A small room is fine. Then do each move with your partner.</p><p class="wop-setst">Looking for you…</p><button class="btn w" data-setgo>I'm set, start</button><button class="wop-sk" data-nocam>Start without the camera</button></div>`; showMove(); return; }
     showMove();
-    UI.innerHTML = `<div class="wop-top"><button class="wop-x" data-x aria-label="End workout">✕ End</button><span>${esc(w.name)} · ${i + 1} of ${S.length}</span><span class="wop-p">⚡ ${pts}</span></div><div class="wop-bar"><i style="width:${pct}%"></i></div>
+    UI.innerHTML = `<div class="wop-top"><button class="wop-x" data-x aria-label="End workout">✕ End</button><span>${esc(w.name)} · ${i + 1} of ${S.length}</span><span class="wop-r2"><span class="wop-p">⚡ ${pts}</span><button class="wop-ov" data-opts aria-label="Screen options"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></svg></button></span></div><div class="wop-bar"><i style="width:${pct}%"></i></div>
       ${resting ? `<div class="wop-rest"><span class="wo-day">REST</span><div class="wop-clock">${clock(t)}</div>${restNext()}</div>`
-      : `<span class="wo-day">${esc(s.set)}</span>${s.p.n ? '<p class="wop-ct"></p>' : ''}<h1 class="wop-name">${esc(woNm(s, WEX))}</h1>${s.note ? `<p class="mu" style="margin:-6px 0 6px">${esc(s.note)}</p>` : ''}
-        ${s.p.secs ? `<div class="wop-clock">${clock(t || s.p.secs * (s.p.side ? 2 : 1))}</div>${s.p.side ? '<p class="mu">Switch sides halfway</p>' : ''}<div class="wop-btns"><button class="btn g" data-pause>${paused ? 'Resume' : 'Pause'}</button><button class="btn" data-skip>Skip</button></div>`
+      : `<span class="wo-day">${esc(s.set)} · ${woTgt(s.p)}</span><h1 class="wop-name">${esc(woNm(s, WEX))}</h1><p class="wop-ct">${esc(s.note || '')}</p>
+        ${s.p.secs ? `<div class="wop-clock">${clock(t || s.p.secs * (s.p.side ? 2 : 1))}</div><div class="wop-btns"><button class="btn g" data-pause>${paused ? 'Resume' : 'Pause'}</button><button class="btn g" data-skip>Skip</button></div>`
         : isRun(s) ? `<div class="wop-reps">${woTgt(s.p)}</div><div class="wop-clock wop-run">${clock(runT0 ? Math.round((Date.now() - runT0) / 1000) : 0)}</div><p class="mu">Go run it. The clock is running. Tap when you finish.</p><button class="btn w" data-done>Finished the run ✓</button><button class="wop-sk" data-skip>Skip this set</button>`
-        : `<div class="wop-reps">${woTgt(s.p)}</div><div class="wop-btns"><button class="btn g" data-pause>${paused ? 'Resume' : 'Pause'}</button><button class="btn" data-done>Done ✓</button></div><button class="wop-sk" data-skip>Skip this set</button>`}
+        : `<div class="wop-btns b3"><button class="btn g" data-pause>${paused ? 'Resume' : 'Pause'}</button><button class="btn" data-done>Done ✓</button><button class="btn g" data-skip>Skip</button></div>`}
         <details class="wop-how"><summary>How to do it</summary>${woHow(e)}</details>`}`;
   };
   el.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.opts !== undefined) return openOpts();
+    if (b.dataset.more !== undefined) { t += 15; const c = el.querySelector('.wop-clock'); if (c) c.textContent = clock(t); return; }
     if (b.dataset.x !== undefined) { if (done || (i === 0 && !pts)) { close(); return; } endSheet(); return; }
     if (b.dataset.rep !== undefined) return rep('tap');
     if (b.dataset.keep !== undefined) { const sh = el.querySelector('.wop-sheet'); if (sh) sh.remove(); paused = wasPaused; if (PT) PT.paused = paused; return; }
@@ -2142,11 +2192,14 @@ function woPlay(w, WEX, lvl, useCam) {
     if (b.dataset.skip !== undefined) { clearInterval(tm); if (!resting) skips++; return resting ? next() : afterSet(); }
     if (b.dataset.pause !== undefined) { paused = !paused; b.textContent = paused ? 'Resume' : 'Pause'; if (PT) PT.paused = paused; }
   });
+  // Tap the picture to hide every control and see only the workout. Tap again to bring them back.
+  el.querySelector('.wop-cam').addEventListener('click', e => { if (setup || done || e.target.closest('button')) return; const on = el.classList.toggle('clean'); if (on && pref('cleantip', '') !== '1') { setPref('cleantip', '1'); toast('Tap again to bring the controls back'); } });
   let wasPaused = false;
   const endSheet = () => { wasPaused = paused; paused = true; if (PT) PT.paused = true; const need = Math.ceil(S.length / 2), sh = document.createElement('div'); sh.className = 'wop-sheet';
     sh.innerHTML = `<div class="wop-shc"><h2>End workout?</h2><p class="mu">${pts} of ${S.length} sets done. ${pts >= need ? 'That counts. Save it to keep your streak and move your Journey forward.' : `Finish ${need - pts} more set${need - pts === 1 ? '' : 's'} for it to count toward your Journey.`}</p><button class="btn w" data-keep>Keep going</button><button class="btn w g" data-saveend>${pts >= need ? 'Save and end' : 'End and see my sets'}</button><button class="wop-sk" data-quit>Quit without saving</button></div>`; el.appendChild(sh); };
   // Motivation in the coach's own voice only: once in a longer set, and once in a longer rest. Never over a rep count.
   const pep = setInterval(() => {
+    if (C && goal && !lead && !done && !setup && !paused && !resting && Date.now() - Math.max(lmAt, setAt + 1500) > 3500) goLead(); // no picture at all: the partner keeps the count
     if (done || setup || paused || pushed || VO.m !== 'coach') return; const s = S[i]; let L = null;
     if (resting) { if (s.rest >= 45 && t <= s.rest - 12 && t > 10) L = PEP.rest; }
     else if (s.p.secs) { const tot = s.p.secs * (s.p.side ? 2 : 1); if (s.p.secs >= 20 && t > 5 && (s.p.side ? t <= tot * 0.75 && t > tot * 0.6 : t <= tot * 0.45)) L = PEP.push; }
@@ -2721,7 +2774,7 @@ async function runAutoSpots(hs, btn, done, g) {
   if (busy) return; busy = true; R.keepAwake(true); btn.disabled = true; const t0 = Date.now();
   const say = t => { btn.textContent = t; };
   try {
-    const S = await import('./spot.js?v=20270102s');
+    const S = await import('./spot.js?v=20270102t');
     const shots = hs.filter(h => SHOTS.has(h.play_type || 'Bucket') && h.play_type !== 'Miss');
     const todo = shots.filter(h => h.shot_x == null);
     say('Opening clips…');
@@ -2747,7 +2800,7 @@ async function runAutoSpots(hs, btn, done, g) {
 }
 // Exact shot spots: tap the 4 paint corners on a frame, once per game (same camera). Every shot with a known shooter is remapped.
 async function calibrateCourt(g, hs, done) {
-  const S = await import('./spot.js?v=20270102s');
+  const S = await import('./spot.js?v=20270102t');
   const clip = hs.find(h => h.path); if (!clip) return toast('No clip to calibrate on.');
   const el = document.createElement('div'); el.className = 'rv'; document.body.append(el); document.documentElement.style.overflow = 'hidden';
   const names = ['Baseline, left corner of the paint', 'Baseline, right corner of the paint', 'Free throw line, right end', 'Free throw line, left end'];

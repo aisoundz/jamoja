@@ -1,7 +1,7 @@
 // The workout partner: a 3D figure that does every move next to you, built from the joint positions in poses.js.
 // createPartner(host) -> { set(step), flip(on), stop() }. set() picks the move, its tempo and whether it is a hold.
 import * as THREE from './vendor/three/three.js';
-import { POSES } from './poses.js?v=20270102s';
+import { POSES } from './poses.js?v=20270102t';
 
 const U = 0.0084; // drawing units to metres
 // a: which joint stays put between poses. front: the figure faces you. t: [move out, hold, move back, hold] in seconds. jump: leaves the floor.
@@ -10,9 +10,9 @@ const CFG = {
   skater_squat: { a: 'nA', t: [1.3, 0.2, 0.9, 0.4] }, sl_rdl: { a: 'nA', t: [1.3, 0.3, 1, 0.4] }, glute_bridge: { a: 'nA', t: [0.7, 0.5, 0.9, 0.3] }, calf_raise: { a: 'nT', t: [0.6, 0.4, 0.8, 0.3] },
   ham_walkout: { a: 'S', t: [1.6, 0.3, 1.4, 0.3] }, pushup: { a: 'nT', t: [1, 0.2, 0.7, 0.35] }, pike_pushup: { a: 'nT', t: [1, 0.2, 0.8, 0.35] }, plyo_pushup: { a: 'nT', t: [0.3, 0.08, 0.35, 0.7], jump: 1 },
   yw: { a: 'H', t: [1, 0.5, 1, 0.3] }, superman: { a: 'H', t: [0.7, 0.7, 0.9, 0.35] }, dead_bug: { a: 'H', t: [1.1, 0.3, 1, 0.3] }, bird_dog: { a: 'H', t: [0.9, 0.6, 0.9, 0.3] }, vup: { a: 'H', t: [0.8, 0.25, 1, 0.35] },
-  snap_down: { a: 'nA', t: [0.3, 0.8, 0.7, 0.5] }, pogo: { a: 'nA', t: [0.2, 0.02, 0.2, 0.03], jump: 1 }, vert_jump: { a: 'feet', seq: [[0, 1, 0.3, 0.05], [1, 2, 0.32, 0.7], [2, 0, 0.5, 0.35]], jump: 1 },
+  snap_down: { a: 'nA', t: [0.42, 0.9, 0.7, 0.45], hop: 0.13, say: ['SNAP!', 'STICK IT', 'RISE TALL'] }, pogo: { a: 'nA', t: [0.2, 0.02, 0.2, 0.03], jump: 1 }, vert_jump: { a: 'feet', seq: [[0, 1, 0.3, 0.05], [1, 2, 0.32, 0.7], [2, 0, 0.5, 0.35]], jump: 1 },
   broad_jump: { a: 'feet', seq: [[0, 1, 0.34, 0.03], [1, 2, 0.36, 0.8], [2, 0, 0.5, 0.35]], jump: 1 }, tuck_jump: { a: 'feet', t: [0.3, 0.05, 0.32, 0.7], jump: 1 }, split_jump: { a: 'H', t: [0.3, 0.05, 0.34, 0.6], jump: 1 },
-  sl_hop: { a: 'nA', t: [0.28, 0.03, 0.3, 0.6], jump: 1 }, skater_bound: { a: 'H', t: [0.42, 0.4, 0.42, 0.4], front: 1, slide: 0.5, arc: 0.12 }, high_knees: { a: 'H', t: [0.24, 0.02, 0.24, 0.02] }, sprint: { a: 'H', t: [0.24, 0, 0.24, 0], swap: 1 }, run: { a: 'H', t: [0.33, 0, 0.33, 0], swap: 1 },
+  sl_hop: { a: 'nA', t: [0.28, 0.03, 0.3, 0.6], jump: 1 }, skater_bound: { a: 'H', t: [0.42, 0.4, 0.42, 0.4], front: 1, slide: 0.7, arc: 0.24, say: ['BOUND!', 'STICK IT', 'BOUND!'] }, high_knees: { a: 'H', t: [0.24, 0.02, 0.24, 0.02] }, sprint: { a: 'H', t: [0.24, 0, 0.24, 0], swap: 1 }, run: { a: 'H', t: [0.33, 0, 0.33, 0], swap: 1 },
   burpee: { a: 'hand', seq: [[0, 1, 0.45, 0.35], [1, 0, 0.45, 0.05], [0, 2, 0.32, 0.04, 'feet'], [2, 0, 0.34, 0.3, 'feet']], jump: 1 }, inchworm: { a: 'nT', t: [1.8, 0.4, 1.8, 0.4] },
   mtn_climber: { a: 'hand', t: [0.3, 0.04, 0.3, 0.04], swap: 'legs', lin: 1 }, bear_crawl: { a: 'H', t: [0.5, 0.08, 0.5, 0.08], swap: 1, lin: 1 }, shoulder_tap: { a: 'nT', t: [0.5, 0.3, 0.5, 0.3], swap: 'arms' },
   wall_drive: { a: 'hand', t: [0.35, 0.9, 0.35, 0.9], swap: 'legs', lin: 1 }, a_skip: { a: 'H', t: [0.34, 0.06, 0.34, 0.06], swap: 1, arc: 0.05 }, power_skip: { a: 'H', t: [0.45, 0.05, 0.45, 0.05], swap: 1 }, shuffle: { a: 'H', t: [0.3, 0.02, 0.3, 0.02], front: 1, narrow: 1, slide: 0.35 },
@@ -100,7 +100,7 @@ export function createPartner(host, { onRep = () => {} } = {}) {
     let x = time % tot; for (const [i, j, d, h, an2] of seq) {
       if (x >= d + h) { x -= d + h; continue; } const raw = Math.min(1, x / d), pa = toPts(A[i]), pb = toPts(A[j]), up = cfg.jump && pb.H[1] > pa.H[1] + 12, dn = cfg.jump && pb.H[1] < pa.H[1] - 12, k = up ? out(raw) : dn ? inn(raw) : inOut(raw);
       let p = cfg.lin ? lerpP(pa, pb, k) : toPts(blend(A[i], A[j], k)); const a = an2 || cfg.a || 'H', q = joint(p, a), ja = joint(pa, a), jb = joint(pb, a); p = move(p, ja[0] + off[i] + (jb[0] + off[j] - ja[0] - off[i]) * k - q[0], ja[1] + (jb[1] - ja[1]) * k - q[1]);
-      if (cfg.arc) p = move(p, 0, Math.sin(raw * Math.PI) * cfg.arc / U); const l = low(p); if (l < 0) p = move(p, 0, -l); return p;
+      if (cfg.arc) p = move(p, 0, Math.sin(raw * Math.PI) * cfg.arc / U); if (cfg.hop && i === 0) p = move(p, 0, Math.sin(Math.min(1, raw / 0.8) * Math.PI) * cfg.hop / U); const l = low(p); if (l < 0) p = move(p, 0, -l); return p;
     } return toPts(A[0]);
   }
   let off = [0];
@@ -140,8 +140,18 @@ export function createPartner(host, { onRep = () => {} } = {}) {
     const sl = cfg.slide && hold == null ? Math.sin(t / tot * Math.PI * (cfg.narrow ? 0.5 : 2) - (cfg.narrow ? 0 : Math.PI / 2)) * cfg.slide * (cfg.narrow ? 1 : 0.5) : 0; B.root.position.x = cfg.narrow ? sl * 0.6 : sl;
     yaw.rotation.y = baseYaw + Math.sin(now / 4200) * 0.07; R.render(sc, cam);
   }
+  // What the partner is doing right now, in a word, for the big cue on screen: DOWN 3, HOLD, UP, JUMP!
+  function phase() {
+    if (!cfg) return null; if (hold != null) return { t: 'HOLD IT', n: 0 }; if (!tot || tot < 1.5 || cfg.swap) return null; let x = t % tot;
+    for (let q = 0; q < seq.length; q++) { const [i, j, d, h] = seq[q]; if (x >= d + h) { x -= d + h; continue; } const mv = x < d, a = A[i].H[1], b = A[j].H[1], left = Math.ceil((mv ? d - x : d + h - x) - 0.05);
+      if (cfg.say) return { t: mv ? cfg.say[q * 2] || cfg.say[0] : q ? '' : cfg.say[1], n: 0 }; if (!mv) return h >= 0.9 ? { t: cfg.jump && b < a ? 'LAND SOFT' : 'HOLD', n: h >= 2 ? left : 0 } : { t: cfg.jump && b > a ? 'JUMP!' : '', n: 0 };
+      return { t: cfg.jump ? (b > a + 12 ? 'JUMP!' : b < a - 12 ? 'LAND SOFT' : 'LOAD') : b > a + 8 ? 'UP' : b < a - 8 ? 'DOWN' : '', n: d >= 2 ? left : 0 }; }
+    return null;
+  }
   const api = {
-    paused: false,
+    paused: false, get phase() { return phase(); },
+    // Stand in your picture instead of on a stage: no floor light, just the figure and a soft shadow.
+    cutout(on) { disc.visible = !on; shade.material.opacity = on ? 0.32 : 0.45; R.toneMappingExposure = on ? 1.3 : 1.15; frame.w = 0; },
     // step: { key, label, note, secs }. secs: a timed set, so moves named as holds stay in the working position.
     set(s) {
       const id = `${s.key}|${s.label || ''}|${s.note || ''}|${s.secs || 0}`; if (step && step.id === id) { t = 0; return; } const P = POSES[s.key]; if (!P) return false; step = { ...s, id }; cfg = CFG[s.key] || {}; const txt = `${s.label || ''} ${s.note || ''}`.toLowerCase(); let poses = P.P;

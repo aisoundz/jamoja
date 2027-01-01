@@ -9,18 +9,19 @@ addEventListener('pagehide', () => { if (CUR) CUR.stop(); });
 const TEXT = {
   start: ['Starting your camera…', ''],
   perm: ['Camera is blocked', 'Allow the camera for jamoja.io in your browser settings, then tap Try again.'],
+  tap: ['Camera paused', 'Your phone paused it. Tap to turn it back on.'],
   none: ['No picture from your camera', 'Your phone turned the camera on but is not sending a picture. Close other apps or tabs using the camera, then tap Try again. Still nothing? Close your browser all the way and reopen Jamoja.'],
   black: ['The picture is all black', 'Make sure nothing covers the lens. If it is clear, tap Try again.'],
 };
 
 // v: the <video>. host: the box it sits in. video/audio: what to ask for. onReady(stream), onLost(): no frames for 3 seconds. log(props): for debugging.
 export function camera({ v, host, video, audio = false, onReady, onLost, log = () => {}, quiet = () => false }) {
-  let stream = null, gen = 0, mon = 0, ok = false, seen = 0, lastT = -1, lastAt = 0, lost = false, dead = false;
+  let stream = null, had = false, gen = 0, mon = 0, ok = false, seen = 0, lastT = -1, lastAt = 0, lost = false, dead = false;
   const cv = document.createElement('canvas'); cv.width = 32; cv.height = 18; const cx = cv.getContext('2d', { willReadFrequently: true });
   const box = document.createElement('div'); box.className = 'cam-st'; box.hidden = true; box.setAttribute('role', 'status'); host.appendChild(box);
   const show = k => {
     if (!k || quiet()) { box.hidden = true; box.dataset.k = ''; return; } if (box.dataset.k === k && !box.hidden) return;
-    box.dataset.k = k; box.hidden = false; box.innerHTML = `<b>${TEXT[k][0]}</b>${TEXT[k][1] ? `<p>${TEXT[k][1]}</p><button class="btn" type="button" data-camtry>Try again</button>` : ''}`;
+    box.dataset.k = k; box.hidden = false; box.innerHTML = `<b>${TEXT[k][0]}</b>${TEXT[k][1] ? `<p>${TEXT[k][1]}</p><button class="btn" type="button" data-camtry>${k === 'tap' ? 'Turn on camera' : 'Try again'}</button>` : ''}`;
   };
   box.addEventListener('click', e => { e.stopPropagation(); if (e.target.closest('[data-camtry]')) api.open(); });
   const vfc = () => { if (dead || !v.requestVideoFrameCallback) return; v.requestVideoFrameCallback(() => { seen++; vfc(); }); };
@@ -32,7 +33,7 @@ export function camera({ v, host, video, audio = false, onReady, onLost, log = (
     if (!t || t.readyState !== 'live' || t.muted || !v.videoWidth || now - lastAt > 1500) return 'none';
     return black() ? 'black' : 'ok';
   };
-  const setOk = x => { if (x && !ok) { ok = true; lost = false; show(null); if (onReady) onReady(stream); } else if (!x) ok = false; };
+  const setOk = x => { if (x && !ok) { ok = true; had = true; lost = false; show(null); if (onReady) onReady(stream); } else if (!x) ok = false; };
   const watch = () => {
     clearInterval(mon); let bad = 0;
     mon = setInterval(() => {
@@ -50,12 +51,12 @@ export function camera({ v, host, video, audio = false, onReady, onLost, log = (
     async open(facing) {
       if (facing) video = { ...video, facingMode: { ideal: facing } };
       const my = ++gen; clearInterval(mon); setOk(false); lost = false; show('start');
-      if (CUR && CUR !== api) CUR.stop(); CUR = api;
+      if (CUR && CUR !== api) CUR.stop(); CUR = api; try { dispatchEvent(new Event('jm-cam')); } catch (e) { /* old browser */ }
       let err = '', s = 'none', tries = 0;
       for (; tries < 3; tries++) {
         stopS(stream); stream = null; v.srcObject = null; if (tries) await wait(500 * tries); if (my !== gen) return;
         let s0; try { s0 = await navigator.mediaDevices.getUserMedia({ video: tries < 2 ? video : { facingMode: video.facingMode }, audio }); }
-        catch (e) { if (my !== gen) return; err = e.name; if (e.name === 'NotAllowedError' || e.name === 'SecurityError') { show('perm'); log({ why: 'perm' }); return; } continue; }
+        catch (e) { if (my !== gen) return; err = e.name; if (e.name === 'NotAllowedError' || e.name === 'SecurityError') { show(had ? 'tap' : 'perm'); log({ why: 'perm', had }); return; } continue; }
         if (my !== gen || !v.isConnected) { stopS(s0); return; }
         stream = s0; v.muted = true; v.playsInline = true; v.srcObject = s0; lastAt = performance.now();
         v.play().catch(e => { err = 'play:' + e.name; });

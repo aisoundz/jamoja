@@ -1,7 +1,7 @@
 // Workout camera: the front camera watches the athlete (MediaPipe Pose, self-hosted in vendor/pose) and counts reps
 // from joint angles. Counting is strict on purpose: a rep only counts after a clear down then a clear up, with the
 // joints it needs actually in view. A wrong count is worse than no count, so moves it can't judge keep the Done button.
-import { camera } from './cam.js?v=20270102s';
+import { camera } from './cam.js?v=20270102t';
 
 // Which rule counts each move, plus a tip for where to put the phone.
 export const WCOUNT = {
@@ -103,9 +103,11 @@ const BONES = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 
 export async function startCam({ host, onFrame, onLost: lostCb = () => {}, onBack = () => {}, log = () => {}, base = 'vendor/pose/' }) {
   host.innerHTML = '<video playsinline muted autoplay></video><canvas></canvas>';
   const v = host.querySelector('video'), cv = host.querySelector('canvas'), cx = cv.getContext('2d');
-  let CAM = null, pose = null, busy = false, stopped = false, raf = 0, lm = null, sentAt = 0, seq = 0, reopen = 0;
+  let CAM = null, pose = null, lines = true, busy = false, stopped = false, raf = 0, lm = null, sentAt = 0, seq = 0, reopen = 0;
   const [Pose] = await Promise.all([loadPose(base), new Promise((ok, no) => { CAM = camera({ v, host, video: { facingMode: { ideal: 'user' }, width: { ideal: 720 }, height: { ideal: 1280 }, frameRate: { ideal: 30 } }, log, onReady: () => { ok(); if (reopen) onBack(); }, onLost: cut => { // iPhone can pause the camera (sound, a call, a notification): reopen it by itself
-    if (stopped || reopen >= 5) return; if (document.hidden) { addEventListener('visibilitychange', () => { if (!stopped && !document.hidden && CAM && !CAM.ok) CAM.open().catch(() => {}); }, { once: true }); return; } reopen++; log({ reopen }); try { lostCb(reopen, cut); } catch (e) { /* ignore */ } setTimeout(() => { if (!stopped) CAM.open().catch(() => {}); }, 400); } }); CAM.open().catch(no); })]);
+    if (stopped || reopen >= 5) return; if (document.hidden) { addEventListener('visibilitychange', () => { if (!stopped && !document.hidden && CAM && !CAM.ok) CAM.open().catch(() => {}); }, { once: true }); return; } reopen++; log({ reopen }); try { lostCb(reopen, cut); } catch (e) { /* ignore */ }
+    // iPhone usually gives the picture back by itself a moment after an interruption. Asking for the camera again can bring up a permission prompt, so wait first.
+    setTimeout(() => { if (!stopped && !CAM.ok) CAM.open().catch(() => {}); }, cut ? 5000 : 400); } }); CAM.open().catch(no); })]);
   pose = new Pose({ locateFile: f => base + f });
   pose.setOptions({ modelComplexity: 0, smoothLandmarks: true, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
   pose.onResults(r => { lm = r.poseLandmarks || null; try { onFrame(lm, v.videoWidth / (v.videoHeight || 1)); } catch (e) { log({ err: String(e) }); } });
@@ -116,7 +118,7 @@ export async function startCam({ host, onFrame, onLost: lostCb = () => {}, onBac
     if (busy && now - sentAt > 2500) { busy = false; log({ stall: 1 }); } // a frame that never came back must not freeze counting
     if (!busy && v.readyState >= 2 && now - sentAt > 66) { busy = true; sentAt = now; const me = ++seq; pose.send({ image: v }).catch(() => {}).finally(() => { if (me === seq) busy = false; }); }
     const W = host.clientWidth, H = host.clientHeight; if (cv.width !== W) cv.width = W; if (cv.height !== H) cv.height = H;
-    cx.clearRect(0, 0, W, H); if (!lm || !v.videoWidth) return;
+    cx.clearRect(0, 0, W, H); if (!lines || !lm || !v.videoWidth) return;
     if (Math.min(lm[11].visibility || 0, lm[12].visibility || 0) < 0.5) return;
     // video is object-fit: cover and mirrored; map landmark coords the same way
     const s = Math.max(W / v.videoWidth, H / v.videoHeight), dw = v.videoWidth * s, dh = v.videoHeight * s, ox = (W - dw) / 2, oy = (H - dh) / 2;
@@ -126,5 +128,5 @@ export async function startCam({ host, onFrame, onLost: lostCb = () => {}, onBac
     cx.fillStyle = '#fff'; for (const i of [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]) { if ((lm[i].visibility || 0) < 0.5) continue; const [x, y] = P(i); cx.beginPath(); cx.arc(x, y, 5, 0, 7); cx.fill(); }
   };
   loop();
-  return { stop() { stopped = true; cancelAnimationFrame(raf); try { CAM && CAM.stop(); } catch (e) { /* closed */ } try { pose && pose.close(); } catch (e) { /* closed */ } } };
+  return { get ok() { return !!(CAM && CAM.ok); }, set lines(x) { lines = !!x; }, retry() { if (CAM) CAM.open().catch(() => {}); }, stop() { stopped = true; cancelAnimationFrame(raf); try { CAM && CAM.stop(); } catch (e) { /* closed */ } try { pose && pose.close(); } catch (e) { /* closed */ } } };
 }
