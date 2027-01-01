@@ -1,8 +1,8 @@
-import * as E from './engine.js?v=20270102d';
-import * as R from './rec.js?v=20270102d';
-import { camera } from './cam.js?v=20270102d';
-import { channel, rooms, battles, drills, auth, profiles, games, players, highlights, fires, posts, postFires, follows, comments, profileViews, notes, pushSubs, dms, blocks, rsvps, courts, live, nextUp, events, stories, ratings, storage, mode, ready } from './db.js?v=20270102d';
-import { PRO_LINK } from './config.js?v=20270102d';
+import * as E from './engine.js?v=20270102e';
+import * as R from './rec.js?v=20270102e';
+import { camera } from './cam.js?v=20270102e';
+import { channel, rooms, battles, drills, auth, profiles, games, players, highlights, fires, posts, postFires, follows, comments, profileViews, notes, pushSubs, dms, blocks, rsvps, courts, live, nextUp, events, stories, ratings, storage, mode, ready } from './db.js?v=20270102e';
+import { PRO_LINK } from './config.js?v=20270102e';
 const LEVELS = ['Recreation', 'High school', 'College', 'Pro'];
 const LV = { Recreation: 'REC', 'High school': 'HS', College: 'COLLEGE', Pro: 'PRO' };
 const lvBadge = p => p && p.level ? `<span class="lv">${LV[p.level]}</span>` : '';
@@ -27,7 +27,7 @@ async function toJpeg(file, max = 1440) {
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
   return new Promise(r => c.toBlob(b => b.arrayBuffer().then(a => r(new Uint8Array(a))), 'image/jpeg', 0.85));
 }
-const APP_V = '20270102d';
+const APP_V = '20270102e';
 // Moving from biz.higherthan7.com/jamoja to jamoja.io: the old address hands over this phone's Jamoja settings
 // (levels, program, rim spots, goals) in ?carry=. Logins don't move: people sign in once more.
 try { const cq = new URLSearchParams(location.search).get('carry'); if (cq) { const o = JSON.parse(decodeURIComponent(escape(atob(cq)))); for (const k in o) if (/^jm\./.test(k) && typeof o[k] === 'string' && localStorage.getItem(k) == null) localStorage.setItem(k, o[k]); history.replaceState(null, '', location.pathname + location.hash); } } catch (e) { /* nothing to carry */ }
@@ -282,6 +282,7 @@ async function route() {
     if (parts[0] === 'court' && parts[1]) return await courtPage(decodeURIComponent(parts[1]));
     if (parts[0] === 'drills') return await drillsPage();
     if (parts[0] === 'workouts') return await workoutsPage();
+    if (parts[0] === 'journey') return await journeyPage();
     if (parts[0] === 'workout' && parts[1]) return await workoutPage(parts[1]);
     if (parts[0] === 'report') return await reportPage();
     if (parts[0] === 'c' && parts[1]) return await challengePage(decodeURIComponent(parts[1]));
@@ -1888,8 +1889,12 @@ function woSteps(w, lvl) {
 }
 const woMins = (w, lvl) => Math.max(5, Math.round(woSteps(w, lvl).reduce((a, s) => a + (s.p.secs || s.p.n * 3.5) * (s.p.side ? 2 : 1) + 8 + s.rest, 0) / 60));
 const woBook = B => `<a class="card wo-book" href="${esc(B.url)}" target="_blank" rel="noopener"><img src="${esc(B.cover)}" alt="${esc(B.title)} book cover" loading="lazy"><span><span class="eyebrow">FROM THE BOOK</span><b>${esc(B.title)}</b><span class="mu">${esc(B.sub)}. ${esc(B.series)}, by ${esc(B.author)}. The full 90-day program: three phases, a weekly run that builds to 5 miles and a six-test Combine.</span><span class="wo-more">See the book ›</span></span></a>`;
-// Today's workout: the book's weekly plan (Mon legs ... Sat core, Sun rest).
-const WO_DAY = [null, 'wo-legs', 'wo-upper', 'wo-feet', 'wo-recover', 'wo-power', 'wo-core'];
+// Journey: the book's 90 days as one trail. Day 1 is Monday's workout, every 7th day is rest (Days 28, 56 and 84 close a phase),
+// Day 90 is the Combine. Each workout day finished moves you one step; rest days pass on their own.
+const WO_WEEK = ['wo-legs', 'wo-upper', 'wo-feet', 'wo-recover', 'wo-power', 'wo-core'];
+const JPH = [[1, 28, 'Foundation', 'Build the base. Own the positions.'], [29, 56, 'Build', 'Add load. Add speed. Add intent.'], [57, 84, 'Peak', 'Express it. Fast, explosive, game ready.'], [85, 90, 'Finals Week', 'Prove it. The Combine on Day 90.']];
+const jNode = n => n === 90 ? { n, t: 'combine' } : n % 7 === 0 ? { n, t: 'rest', phaseEnd: n === 28 || n === 56 || n === 84 } : { n, t: 'wo', id: WO_WEEK[(n - 1) % 7] };
+function jPos(W) { let used = 0; for (let n = 1; n <= 89; n++) { if (n % 7 === 0) continue; if (used < W) used++; else return n; } return 90; } // the day you're on
 const dkey = d => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 function woStats(rs) {
   // One streak for everything: court drills and home workouts both count (same streak and freezes as the Train tab).
@@ -1897,17 +1902,54 @@ function woStats(rs) {
   const today = new Date(), n = streakInfo(all).n;
   const mon = new Date(today); mon.setDate(today.getDate() - ((today.getDay() + 6) % 7));
   const week = [...Array(7)].map((_, i) => { const x = new Date(mon); x.setDate(mon.getDate() + i); return { l: 'MTWTFSS'[i], done: any.has(dkey(x)), today: dkey(x) === dkey(today) }; });
-  return { streak: n, total: w.length, day: Math.min(90, days.size), doneToday: days.has(dkey(today)), trainedToday: any.has(dkey(today)), week, pts: w.reduce((a, r) => a + (r.makes || 0) + 10, 0) };
+  const W = days.size - (days.has(dkey(today)) ? 1 : 0); // workouts done before today place you on the trail; today's shows as done
+  return { streak: n, total: w.length, W: days.size, day: jPos(W), doneToday: days.has(dkey(today)), trainedToday: any.has(dkey(today)), week, pts: w.reduce((a, r) => a + (r.makes || 0) + 10, 0) };
 }
 async function woToday(box, rs) {
   if (!box) return; const { WORKOUTS } = await woLoad(); const lvl = woLvl();
-  const st = woStats(rs), dow = new Date().getDay(), id = WO_DAY[dow], w = WORKOUTS.find(x => x.id === (id || 'wo-recover'));
+  const st = woStats(rs), node = jNode(st.day), id = node.t === 'wo' ? node.id : null, w = WORKOUTS.find(x => x.id === (id || 'wo-recover'));
   const dots = `<div class="wo-wk">${st.week.map(x => `<span class="${x.done ? 'on' : ''}${x.today ? ' td' : ''}">${x.l}</span>`).join('')}</div>`;
-  box.innerHTML = `<div class="card wo-today"><div class="wo-th"><span class="wo-day">TODAY'S WORKOUT · ${['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'][dow]}</span><span class="wo-stk">🔥 ${st.streak}</span></div>
+  box.innerHTML = `<div class="card wo-today"><div class="wo-th"><span class="wo-day">TODAY · JOURNEY DAY ${st.day} OF 90</span><span class="wo-stk">🔥 ${st.streak}</span></div>
     ${id ? `<b class="wo-tn">${esc(w.name)}</b><span class="mu">${st.doneToday ? 'Done for today. Come back tomorrow to keep the streak.' : `⏱ ${woMins(w, lvl)} min · no court needed · earn up to ${woSteps(w, lvl).length + 20} points`}</span>`
-      : `<b class="wo-tn">Rest day</b><span class="mu">The book rests on Sunday. Recovery Flow is optional and still counts.</span>`}
-    ${dots}<div class="wo-tf"><span class="mu">Day <b>${st.day}</b> of 90 · Get in Game Shape</span><a href="#/workouts">All workouts ›</a></div>
-    ${st.doneToday ? '' : `<a class="btn w" href="#/workout/${w.id}?go=1">${id ? 'Start' : 'Start Recovery Flow'}</a>`}</div>`;
+      : `<b class="wo-tn">The Combine</b><span class="mu">Day 90. Test yourself with the six Combine tests in Get in Game Shape.</span>`}
+    ${dots}<div class="wo-tf"><span class="mu">Get in Game Shape</span><a href="#/journey">See your Journey ›</a></div>
+    ${st.doneToday ? '' : id ? `<a class="btn w" href="#/workout/${w.id}?go=1">Start Day ${st.day}</a>` : `<a class="btn w" href="${esc(WOMOD.BOOK.url)}" target="_blank" rel="noopener">See the Combine tests</a>`}</div>`;
+}
+async function journeyPage() {
+  const { WORKOUTS, BOOK } = await woLoad();
+  const rs = ME ? await drills.mine(ME.id).catch(() => []) : []; const st = woStats(rs), cur = st.day;
+  const name = id => (WORKOUTS.find(x => x.id === id) || {}).name || '';
+  const node = n => { const d = jNode(n), past = n < cur || (n === cur && st.doneToday), now = n === cur && !st.doneToday, x = [0, 38, 62, 38, 0, -38, -62, -38][n % 8];
+    const ico = d.t === 'combine' ? '🏆' : d.t === 'rest' ? (d.phaseEnd ? '🏅' : '😴') : past ? '✓' : String(n);
+    const lbl = d.t === 'combine' ? 'Combine' : d.t === 'rest' ? (d.phaseEnd ? 'Phase done' : 'Rest') : name(d.id);
+    return `<div class="jn-row" style="--x:${x}px"><button class="jn ${d.t} ${past ? 'done' : now ? 'now' : 'lock'}" data-n="${n}" aria-label="Day ${n}: ${esc(lbl)}">${ico}</button><span class="jn-l"><b>Day ${n}</b> ${esc(lbl)}</span>${now && d.t === 'wo' ? `<a class="jn-bonus" href="#/session">🏀 Court bonus: today's session ›</a>` : ''}</div>`; };
+  V.innerHTML = `<h1>Journey</h1><p class="mu" style="margin-top:-4px">90 days to get in game shape. One step a day. Home workouts move you forward, court sessions keep your streak alive.</p>
+    <div class="j-stats"><div><b>🔥 ${st.streak}</b><span>day streak</span></div><div><b>${cur}</b><span>of 90 days</span></div><div><b>⚡ ${st.pts}</b><span>workout points</span></div></div>
+    ${ME ? '' : '<a class="card bdl" href="#/login?mode=up&next=%23%2Fjourney">Sign up free to save your Journey ›</a>'}
+    ${JPH.map(([a, b, nm, tag]) => `<div class="j-ph"><span class="wo-day">DAYS ${a} TO ${b}</span><b>${nm}</b><span class="mu">${tag}</span></div><div class="j-trail">${Array.from({ length: b - a + 1 }, (_, k) => node(a + k)).join('')}</div>`).join('')}
+    ${woBook(BOOK)}`;
+  const me = V.querySelector('.jn.now') || V.querySelector(`.jn[data-n="${cur}"]`); if (me) setTimeout(() => me.scrollIntoView({ block: 'center' }), 50);
+  V.querySelectorAll('.jn').forEach(b => b.onclick = () => {
+    const n = +b.dataset.n, d = jNode(n);
+    if (d.t === 'combine') return window.open(BOOK.url, '_blank', 'noopener');
+    if (d.t === 'rest') return toast(d.phaseEnd ? `Day ${n} closes a phase. Rest up, the next one starts tomorrow.` : `Day ${n} is a rest day. It passes on its own.`);
+    if (b.classList.contains('lock')) return toast(`Day ${n} unlocks when you finish Day ${cur}.`);
+    go(`#/workout/${d.id}${b.classList.contains('now') ? '?go=1' : ''}`);
+  });
+}
+// A story card for your Journey: day, workout, streak and points, with the move's figure.
+async function woStoryCard({ w, fig, day, streak, pts }) {
+  const W = 1080, H = 1920, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#1a0f0a'); g.addColorStop(1, '#0a0a0b'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  const hd = "700 %dpx 'Bebas Neue', Oswald, Impact, sans-serif", tx = (s, f, y, col) => { x.font = f; let px = +(/(\d+)px/.exec(f) || [0, 40])[1]; while (x.measureText(s).width > 960 && px > 20) { px -= 4; x.font = f.replace(/\d+px/, px + 'px'); } x.fillStyle = col; x.textAlign = 'center'; x.fillText(s, W / 2, y); };
+  tx('JOURNEY', hd.replace('%d', 64), 230, '#ff5a1f');
+  tx(`DAY ${day} OF 90`, hd.replace('%d', 190), 420, '#ffffff');
+  try { const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(fig); await img.decode(); const s = Math.min(860 / img.width, 560 / img.height); x.drawImage(img, (W - img.width * s) / 2, 520 + (560 - img.height * s) / 2, img.width * s, img.height * s); } catch (e) { /* no figure */ }
+  tx(w.name.toUpperCase(), hd.replace('%d', 110), 1250, '#ffffff');
+  tx(`🔥 ${streak} DAY STREAK   ⚡ ${pts} POINTS`, "800 52px Inter, system-ui, sans-serif", 1360, '#ff5a1f');
+  tx('Get in Game Shape · Higher Than 7 Athlete', "600 40px Inter, system-ui, sans-serif", 1460, '#9a9aa0');
+  tx('JAMOJA', hd.replace('%d', 96), 1760, '#ffffff'); tx('jamoja.io', "600 38px Inter, system-ui, sans-serif", 1815, '#9a9aa0');
+  return await new Promise(ok => c.toBlob(b => ok(b), 'image/jpeg', 0.9));
 }
 async function workoutsPage() {
   const { WORKOUTS, BOOK } = await woLoad(); const lvl = woLvl();
@@ -1954,9 +1996,11 @@ function woPlay(w, WEX, lvl, useCam) {
     VO.say(`Workout done. ${w.name}. Great work.`, true);
     el.classList.remove('wcam'); el.innerHTML = `<div class="wop-end"><div class="wop-big">${clean ? '🏆' : '💪'}</div><h1>${clean ? 'Clean sweep' : 'Workout done'}</h1><p><b>${esc(w.name)}</b> · ${Math.max(1, Math.round(secs / 60))} min</p>
       <div class="wop-pts"><div><span>Sets done</span><b>+${pts}</b></div><div><span>Finished</span><b>+10</b></div><div class="${clean ? '' : 'off'}"><span>${clean ? 'No skips bonus' : `No skips bonus (${skips} skipped)`}</span><b>+${bonus}</b></div><div class="tot"><span>Grind Points</span><b>${pts + 10 + bonus}</b></div></div>
-      <p class="mu" id="wsv">${ME ? 'Saving…' : 'Sign in to keep your streak and points.'}</p><button class="btn w" data-close>Done</button></div>`;
+      <p class="mu" id="wsv">${ME ? 'Saving…' : 'Sign in to keep your streak and points.'}</p>${ME ? '<button class="btn w" data-story hidden>📸 Share to your Journey</button>' : ''}<button class="btn w g" data-close style="margin-top:8px">Done</button></div>`;
     el.querySelector('[data-close]').onclick = () => { close(); go(ME ? '#/drills' : '#/workouts'); };
-    if (ME) drills.add({ drill_id: w.id, makes: Math.min(1000, pts + bonus), attempts: 0, secs }).then(() => drills.mine(ME.id)).then(rs => { const st = woStats(rs), s = el.querySelector('#wsv'); if (s) s.innerHTML = `🔥 <b>${st.streak}</b> day streak · Day <b>${st.day}</b> of 90`; }).catch(e => { const s = el.querySelector('#wsv'); if (s) s.textContent = 'Could not save: ' + e.message; });
+    if (ME) drills.add({ drill_id: w.id, makes: Math.min(1000, pts + bonus), attempts: 0, secs }).then(() => drills.mine(ME.id)).then(rs => { const st = woStats(rs), s = el.querySelector('#wsv'); if (s) s.innerHTML = `🔥 <b>${st.streak}</b> day streak · Journey Day <b>${st.day}</b> of 90 done`;
+      const sb2 = el.querySelector('[data-story]'); if (!sb2) return; sb2.hidden = false;
+      sb2.onclick = async () => { sb2.disabled = true; sb2.textContent = 'Posting…'; try { const blob = await woStoryCard({ w, fig: WEX[S[0].key].svg, day: st.day, streak: st.streak, pts: pts + 10 + bonus }); const path = `${ME.id}/stories/${Date.now()}.jpg`; await storage.upload(path, blob, 'image/jpeg'); await stories.add({ kind: 'photo', path, overlay: { items: [], music: null } }); track('workout_story', { w: w.id }); sb2.textContent = '✓ On your Journey for 24 hours'; } catch (e) { sb2.disabled = false; sb2.textContent = '📸 Share to your Journey'; toast('Could not post: ' + e.message); } }; }).catch(e => { const s = el.querySelector('#wsv'); if (s) s.textContent = 'Could not save: ' + e.message; });
   };
   const tick = () => { if (paused) return; t--; const c = el.querySelector('.wop-clock'); if (c) c.textContent = clock(Math.max(0, t));
     const s = S[i]; if (!resting && s.p.side && s.p.secs && t === s.p.secs) VO.say('Switch sides', true);
@@ -2552,7 +2596,7 @@ async function runAutoSpots(hs, btn, done, g) {
   if (busy) return; busy = true; R.keepAwake(true); btn.disabled = true; const t0 = Date.now();
   const say = t => { btn.textContent = t; };
   try {
-    const S = await import('./spot.js?v=20270102d');
+    const S = await import('./spot.js?v=20270102e');
     const shots = hs.filter(h => SHOTS.has(h.play_type || 'Bucket') && h.play_type !== 'Miss');
     const todo = shots.filter(h => h.shot_x == null);
     say('Opening clips…');
@@ -2578,7 +2622,7 @@ async function runAutoSpots(hs, btn, done, g) {
 }
 // Exact shot spots: tap the 4 paint corners on a frame, once per game (same camera). Every shot with a known shooter is remapped.
 async function calibrateCourt(g, hs, done) {
-  const S = await import('./spot.js?v=20270102d');
+  const S = await import('./spot.js?v=20270102e');
   const clip = hs.find(h => h.path); if (!clip) return toast('No clip to calibrate on.');
   const el = document.createElement('div'); el.className = 'rv'; document.body.append(el); document.documentElement.style.overflow = 'hidden';
   const names = ['Baseline, left corner of the paint', 'Baseline, right corner of the paint', 'Free throw line, right end', 'Free throw line, left end'];
@@ -2753,7 +2797,7 @@ async function scanShots(url, rim, zoom, onProgress, host) {
   if (window.JM_TEST) window.JM_TEST.last = { rec, tx, ty, RS };
   return judgeShots(rec, tx, ty, RS);
 }
-if (/[?&]mock=1/.test(location.search)) window.JM_TEST = { tour: () => showTour(true), reviewPlays: (...a) => reviewPlays(...a), courtThumb: (...a) => courtThumb(...a), scanShots: (...a) => scanShots(...a), reelTest: async (blob, list, secs) => E.vertical(blob, await pngOf(await scoreCanvas({ name: '2-Minute Jumpers', kind: 'clock', secs: 120 }, 13, 17, { video: true, speed: secs > 30 ? secs / 30 : 1, verified: true })), { dur: secs, ticks: await reelTicks(list, secs), tickX: 22, tickY: 150 }), scanRim: (...a) => scanRim(...a), clipLayers: (...a) => clipLayers(...a), reviewShots: (...a) => reviewShots(...a), scoreCanvas: (...a) => scoreCanvas(...a), voCall: (...a) => voCall(...a), dotd: () => dotd(), drillById }; // test hook, test mode only
+if (/[?&]mock=1/.test(location.search)) window.JM_TEST = { tour: () => showTour(true), storyCard: async () => { const m = await woLoad(); const b = await woStoryCard({ w: m.WORKOUTS[0], fig: m.WEX.squat.svg, day: 12, streak: 5, pts: 34 }); return URL.createObjectURL(b); }, reviewPlays: (...a) => reviewPlays(...a), courtThumb: (...a) => courtThumb(...a), scanShots: (...a) => scanShots(...a), reelTest: async (blob, list, secs) => E.vertical(blob, await pngOf(await scoreCanvas({ name: '2-Minute Jumpers', kind: 'clock', secs: 120 }, 13, 17, { video: true, speed: secs > 30 ? secs / 30 : 1, verified: true })), { dur: secs, ticks: await reelTicks(list, secs), tickX: 22, tickY: 150 }), scanRim: (...a) => scanRim(...a), clipLayers: (...a) => clipLayers(...a), reviewShots: (...a) => reviewShots(...a), scoreCanvas: (...a) => scoreCanvas(...a), voCall: (...a) => voCall(...a), dotd: () => dotd(), drillById }; // test hook, test mode only
 function judgeShots(rec, tx, ty, RS) {
   const near = rec.filter(r => r[1] && Math.abs(r[1][0] - tx) < RS[1] * 2.5 && Math.abs(r[1][1] - ty) < RS[1] * 2.5).map(r => r[1][2]).sort((a, b) => a - b);
   const diam = near.length ? 2 * Math.sqrt(near[near.length >> 1] / Math.PI) : 0.5 * RS[1] / 1.3;
