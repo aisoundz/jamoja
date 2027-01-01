@@ -1,6 +1,6 @@
 // Workout sound: the music player and the recorded coach. Music drops while the coach talks.
-import { SONGS } from './songs/songs.js?v=20270102p';
-import { LINES } from './coach/lines.js?v=20270102p';
+import { SONGS } from './songs/songs.js?v=20270102q';
+import { LINES } from './coach/lines.js?v=20270102q';
 
 const LV = { full: 0.8, rest: 0.5, duck: 0.2 };
 const get = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };

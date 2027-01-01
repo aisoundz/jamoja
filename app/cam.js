@@ -37,10 +37,11 @@ export function camera({ v, host, video, audio = false, onReady, onLost, log = (
     clearInterval(mon); let bad = 0;
     mon = setInterval(() => {
       if (document.hidden) { bad = 0; lastAt = performance.now(); return; }
+      if (v.paused && v.srcObject) v.play().catch(() => {}); // iPhone pauses a video that was off screen: start it again before calling the camera lost
       const s = look();
       if (s === 'ok') { bad = 0; if (!ok) setOk(true); return; }
       if (++bad < 6) return; // 3 seconds
-      if (s === 'none') { if (ok) { setOk(false); log({ why: 'lost', muted: !!(track() && track().muted) }); } if (!lost) { lost = true; if (onLost) onLost(); } }
+      if (s === 'none') { if (ok) { setOk(false); log({ why: 'lost', muted: !!(track() && track().muted) }); } if (!lost) { lost = true; const t = track(); if (onLost) onLost(!t || t.muted || t.readyState !== 'live'); } }
       if (!ok || s === 'none') show(s);
     }, 500);
   };

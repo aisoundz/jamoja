@@ -1,9 +1,9 @@
-import * as E from './engine.js?v=20270102p';
-import * as R from './rec.js?v=20270102p';
-import { camera } from './cam.js?v=20270102p';
-import { channel, rooms, battles, drills, auth, profiles, games, players, highlights, fires, posts, postFires, follows, comments, profileViews, notes, pushSubs, dms, blocks, rsvps, courts, live, nextUp, events, stories, books, ratings, storage, mode, ready } from './db.js?v=20270102p';
-import { PRO_LINK } from './config.js?v=20270102p';
-import { SND, COACH, songById, songUrl, slotFor } from './sound.js?v=20270102p';
+import * as E from './engine.js?v=20270102q';
+import * as R from './rec.js?v=20270102q';
+import { camera } from './cam.js?v=20270102q';
+import { channel, rooms, battles, drills, auth, profiles, games, players, highlights, fires, posts, postFires, follows, comments, profileViews, notes, pushSubs, dms, blocks, rsvps, courts, live, nextUp, events, stories, books, ratings, storage, mode, ready } from './db.js?v=20270102q';
+import { PRO_LINK } from './config.js?v=20270102q';
+import { SND, COACH, songById, songUrl, slotFor } from './sound.js?v=20270102q';
 const LEVELS = ['Recreation', 'High school', 'College', 'Pro'];
 const LV = { Recreation: 'REC', 'High school': 'HS', College: 'COLLEGE', Pro: 'PRO' };
 const lvBadge = p => p && p.level ? `<span class="lv">${LV[p.level]}</span>` : '';
@@ -28,7 +28,7 @@ async function toJpeg(file, max = 1440) {
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
   return new Promise(r => c.toBlob(b => b.arrayBuffer().then(a => r(new Uint8Array(a))), 'image/jpeg', 0.85));
 }
-const APP_V = '20270102p';
+const APP_V = '20270102q';
 // Moving from biz.higherthan7.com/jamoja to jamoja.io: the old address hands over this phone's Jamoja settings
 // (levels, program, rim spots, goals) in ?carry=. Logins don't move: people sign in once more.
 try { const cq = new URLSearchParams(location.search).get('carry'); if (cq) { const o = JSON.parse(decodeURIComponent(escape(atob(cq)))); for (const k in o) if (/^jm\./.test(k) && typeof o[k] === 'string' && localStorage.getItem(k) == null) localStorage.setItem(k, o[k]); history.replaceState(null, '', location.pathname + location.hash); } } catch (e) { /* nothing to carry */ }
@@ -2068,7 +2068,7 @@ function woPlay(w, WEX, lvl, useCam) {
     if (C.feed(lm)) { got++; cnt(); const s = S[i]; VO.say(String(got), true); if (s.p.side && got === s.p.n) VO.say('Switch sides', false); if (got >= goal) { C = null; cnt(); pts++; setTimeout(() => { if (!done && !resting) afterSet(); }, 500); } }
     if (C && !C.inView) { outAt = outAt || Date.now(); if (Date.now() - outAt > 1500 && tip) { tip.hidden = false; tip.textContent = Date.now() - outAt > 8000 ? "Can't see your whole body. Step back, or just tap Done when the set is finished" : 'Step back so your whole body is in the frame'; } } else { outAt = 0; if (tip) tip.hidden = true; }
   };
-  if (useCam) import('./wocam.js?v=' + APP_V).then(async M => { wcm = M; CAM = await M.startCam({ host: el.querySelector('.wop-feed'), onFrame: onLm, onLost: n => { if (SND.camLost()) { track('music_cam_off', { w: w.id, n }); toast('Music is off so your camera keeps counting. Tap play to turn it back on.'); } }, log: x => track('wocam', x) }); if (done) camStop(); else if (!setup) { draw(); armCounter(); } }).catch(e => { toast('Camera counting is off: ' + (e.message || 'camera not available') + '. Tap Done after each set.'); el.classList.remove('wcam'); const c = el.querySelector('.wop-cam'); if (c) c.remove(); useCam = false; const wasSetup = setup; setup = false; draw(); if (wasSetup) { announce(); } });
+  if (useCam) import('./wocam.js?v=' + APP_V).then(async M => { wcm = M; CAM = await M.startCam({ host: el.querySelector('.wop-feed'), onFrame: onLm, onLost: (n, cut) => { if (cut && SND.camLost()) { track('music_cam_off', { w: w.id, n }); toast('Music is off so your camera keeps counting. Tap play to turn it back on.'); } }, log: x => track('wocam', x) }); if (done) camStop(); else if (!setup) { draw(); armCounter(); } }).catch(e => { toast('Camera counting is off: ' + (e.message || 'camera not available') + '. Tap Done after each set.'); el.classList.remove('wcam'); const c = el.querySelector('.wop-cam'); if (c) c.remove(); useCam = false; const wasSetup = setup; setup = false; draw(); if (wasSetup) { announce(); } });
   const armCounter = () => { const s = S[i]; C = null; got = 0; if (useCam && wcm && !resting && s.p.n && wcm.WCOUNT[s.key]) { C = wcm.counter(wcm.WCOUNT[s.key][0]); goal = s.p.n * (s.p.side ? 2 : 1); } cnt(); };
   const onNav = () => close(); addEventListener('hashchange', onNav); // back swipe or any page change ends the workout screen
   const close = () => { removeEventListener('hashchange', onNav); camStop(); clearInterval(tm); clearInterval(runTm); clearInterval(pep); VO.stop(); SND.stop(); mus.off(); R.keepAwake(false); el.remove(); document.documentElement.style.overflow = ''; };
@@ -2699,7 +2699,7 @@ async function runAutoSpots(hs, btn, done, g) {
   if (busy) return; busy = true; R.keepAwake(true); btn.disabled = true; const t0 = Date.now();
   const say = t => { btn.textContent = t; };
   try {
-    const S = await import('./spot.js?v=20270102p');
+    const S = await import('./spot.js?v=20270102q');
     const shots = hs.filter(h => SHOTS.has(h.play_type || 'Bucket') && h.play_type !== 'Miss');
     const todo = shots.filter(h => h.shot_x == null);
     say('Opening clips…');
@@ -2725,7 +2725,7 @@ async function runAutoSpots(hs, btn, done, g) {
 }
 // Exact shot spots: tap the 4 paint corners on a frame, once per game (same camera). Every shot with a known shooter is remapped.
 async function calibrateCourt(g, hs, done) {
-  const S = await import('./spot.js?v=20270102p');
+  const S = await import('./spot.js?v=20270102q');
   const clip = hs.find(h => h.path); if (!clip) return toast('No clip to calibrate on.');
   const el = document.createElement('div'); el.className = 'rv'; document.body.append(el); document.documentElement.style.overflow = 'hidden';
   const names = ['Baseline, left corner of the paint', 'Baseline, right corner of the paint', 'Free throw line, right end', 'Free throw line, left end'];
