@@ -1,9 +1,9 @@
-import * as E from './engine.js?v=20270102v';
-import * as R from './rec.js?v=20270102v';
-import { camera } from './cam.js?v=20270102v';
-import { channel, rooms, battles, drills, auth, profiles, games, players, highlights, fires, posts, postFires, follows, comments, profileViews, notes, pushSubs, dms, blocks, rsvps, courts, live, nextUp, events, stories, books, ratings, storage, mode, ready } from './db.js?v=20270102v';
-import { PRO_LINK } from './config.js?v=20270102v';
-import { SND, COACH, songById, songUrl, slotFor } from './sound.js?v=20270102v';
+import * as E from './engine.js?v=20270102w';
+import * as R from './rec.js?v=20270102w';
+import { camera } from './cam.js?v=20270102w';
+import { channel, rooms, battles, drills, auth, profiles, games, players, highlights, fires, posts, postFires, follows, comments, profileViews, notes, pushSubs, dms, blocks, rsvps, courts, live, nextUp, events, stories, books, ratings, storage, mode, ready } from './db.js?v=20270102w';
+import { PRO_LINK } from './config.js?v=20270102w';
+import { SND, COACH, songById, songUrl, slotFor } from './sound.js?v=20270102w';
 const LEVELS = ['Recreation', 'High school', 'College', 'Pro'];
 const LV = { Recreation: 'REC', 'High school': 'HS', College: 'COLLEGE', Pro: 'PRO' };
 const lvBadge = p => p && p.level ? `<span class="lv">${LV[p.level]}</span>` : '';
@@ -28,7 +28,7 @@ async function toJpeg(file, max = 1440) {
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
   return new Promise(r => c.toBlob(b => b.arrayBuffer().then(a => r(new Uint8Array(a))), 'image/jpeg', 0.85));
 }
-const APP_V = '20270102v';
+const APP_V = '20270102w';
 // Moving from biz.higherthan7.com/jamoja to jamoja.io: the old address hands over this phone's Jamoja settings
 // (levels, program, rim spots, goals) in ?carry=. Logins don't move: people sign in once more.
 try { const cq = new URLSearchParams(location.search).get('carry'); if (cq) { const o = JSON.parse(decodeURIComponent(escape(atob(cq)))); for (const k in o) if (/^jm\./.test(k) && typeof o[k] === 'string' && localStorage.getItem(k) == null) localStorage.setItem(k, o[k]); history.replaceState(null, '', location.pathname + location.hash); } } catch (e) { /* nothing to carry */ }
@@ -2097,17 +2097,19 @@ function woPlay(w, WEX, lvl, useCam) {
   const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   // Camera: counts reps for moves it can judge. If it can't start, the workout carries on with the Done button.
   let CAM = null, C = null, got = 0, goal = 0, outAt = 0, wcm = null, setup = !!useCam, seenN = 0;
-  const inPic = lm => !!lm && [0, 11, 12].every(k => (lm[k].visibility || 0) > 0.6); // head and shoulders are enough
+  const inPic = lm => !!lm && ([0, 11, 12].every(k => (lm[k].visibility || 0) > 0.6) || (!!wcm && !!wcm.headOf(lm, 0.5625))); // head and shoulders, or just your face if the phone is close
   const noCam = () => { useCam = false; camStop(); el.classList.add('nocam'); el.classList.remove('camoff'); setTimeout(look, 0); const f = el.querySelector('.wop-feed'); if (f) f.remove(); };
   // The workout partner does every move with you. When the camera can't see you, or can't judge the move, the partner sets the pace and the count follows it.
   let PT = null, lead = false, leadTm = 0, seenAt = 0, ptMod = null, repsDone = 0;
   const showMove = () => { const s = setup ? S[0] : resting ? S[i + 1] : S[i]; if (!s) return; const dm = el.querySelector('.wop-demo'), e = WEX[s.key]; if (!dm) return; el.classList.toggle('floor', !!ptMod && ptMod.isFloor(s.key));
     if (!PT || PT.set({ key: s.key, label: s.label || '', note: s.note || '', secs: s.p.secs }) === false) { if (!PT) dm.innerHTML = e.svg; return; } PT.paused = false; PT.flip(false); };
-  import('./partner.js?v=' + APP_V).then(M => { if (done || !el.isConnected) return; const dm = el.querySelector('.wop-demo'); dm.innerHTML = ''; PT = M.createPartner(dm, { onRep: () => { if (lead && !paused && !resting && !done && !setup) rep('partner'); } }); ptMod = M; showMove(); look(); }).catch(e => track('partner_off', { e: String(e).slice(0, 120) }));
+  import('./partner.js?v=' + APP_V).then(M => { if (done || !el.isConnected) return; const dm = el.querySelector('.wop-demo'); dm.innerHTML = ''; PT = M.createPartner(dm, { onRep: () => { if (lead && !paused && !resting && !done && !setup) { ptAt = Date.now(); rep('partner'); } } }); ptMod = M; showMove(); look(); }).catch(e => track('partner_off', { e: String(e).slice(0, 120) }));
   // What's on screen: you with the partner beside you, side by side, the partner big, or just you. At rest the partner always steps forward to show the next move.
   const pref = (k, d) => { try { return localStorage.getItem('jm.' + k) || d; } catch (e) { return d; } }, setPref = (k, v) => { try { localStorage.setItem('jm.' + k, v); } catch (e) { /* private mode */ } };
   const look = () => { const v0 = useCam ? pref('woview', 'me') : 'coach', off = el.classList.contains('camoff'), v = off && v0 !== 'split' ? 'coach' : v0 === 'me' && resting ? 'coach' : v0; for (const k of ['me', 'split', 'coach', 'solo']) el.classList.toggle('v-' + k, k === v); el.classList.toggle('pl', pref('woside', 'r') === 'l'); if (PT) PT.cutout(v === 'me'); if (CAM) CAM.lines = pref('wolines', '1') === '1'; };
-  const phTm = setInterval(() => { const b = el.querySelector('.wop-ph'); if (!b) return; const q = PT && !resting && !setup && !paused && !done ? PT.phase : null, x = q && q.t ? q.t + (q.n > 0 ? ' ' + q.n : '') : ''; if (b.textContent !== x) { b.textContent = x; b.classList.toggle('hot', /!/.test(x)); } }, 80);
+  const phTm = setInterval(() => { const b = el.querySelector('.wop-ph'); if (!b) return; const q = PT && !resting && !setup && !paused && !done ? PT.phase : null, x = q && q.t ? q.t + (q.n > 0 ? ' ' + q.n : '') : ''; if (b.textContent !== x) { b.textContent = x; b.classList.toggle('hot', /!/.test(x)); }
+    // Always say who is counting, so it is never a mystery.
+    const g = el.querySelector('.wop-tip'); if (!g) return; const s = S[i], m = !useCam || resting || setup || paused || done ? '' : s && s.p.secs ? 'Timed hold. Follow the clock.' : !goal ? '' : lead ? (C && C.inView ? 'Your partner is counting. Match the pace.' : "Can't see you. Your partner is counting.") : C && C.inView ? 'Tracking you' : 'Looking for you…'; if (g.dataset.m !== m) { g.dataset.m = m; g.textContent = m; g.hidden = !m; g.classList.toggle('ok', m === 'Tracking you'); } }, 80);
   let PL = null; const sheet = html => { const s = document.createElement('div'); s.className = 'wop-sheet wop-opt'; s.innerHTML = `<div class="wop-shc"><button type="button" class="wop-shx" data-shx aria-label="Close">✕</button>${html}</div>`; s.addEventListener('click', e => { if (e.target === s || e.target.closest('[data-shx]')) { e.stopPropagation(); if (PL) { PL.off(); PL = null; } s.remove(); } }); el.appendChild(s); return s; };
   const openPlayer = () => { PL = musicPlayer(); sheet('').querySelector('.wop-shc').append(PL.el); };
   const openOpts = () => { const s = sheet('<h2>Your screen</h2><div class="wop-vs"></div><div class="wop-tg"></div>'); const V4 = [['me', 'Me + partner'], ['split', 'Side by side'], ['coach', 'Partner big'], ['solo', 'Just me']];
@@ -2120,16 +2122,18 @@ function woPlay(w, WEX, lvl, useCam) {
   const how = () => { const p = el.querySelector('.wop-ct'); if (!p) return; const nt = S[i] && S[i].note, x = !goal ? nt || '' : lead ? (nt || 'Keep up with your partner') : useCam && C ? (C.mode === 'none' ? 'Looking for you…' : '📷 Counting your reps') : nt || ''; if (p.textContent !== x) p.textContent = x; };
   // One rep, from the camera, the partner's pace, or a tap.
   const rep = by => { if (!goal || done || resting || got >= goal) return; got++; repsDone++; cnt(); VO.say(String(got), true); const s = S[i]; if (s.p.side && got === s.p.n) { VO.say('Switch sides', false); if (PT) PT.flip(true); }
-    if (got >= goal) { goal = 0; C = null; lead = false; clearTimeout(leadTm); track('set_counted', { by, k: s.key }); pts++; setTimeout(() => { if (!done && !resting) afterSet(); }, by === 'partner' ? 1400 : 600); } };
-  let lmAt = 0; const onLm = (lm, ar) => { lmAt = Date.now();
+    if (got >= goal) { goal = 0; C = null; lead = false; clearTimeout(leadTm); track('set_counted', { by, k: s.key, cam: camN, of: got }); pts++; setTimeout(() => { if (!done && !resting) afterSet(); }, by === 'partner' ? 1400 : 600); } };
+  let lmAt = 0, hitAt = 0, ptAt = 0; const onLm = (lm, ar) => { lmAt = Date.now();
     if (setup) { seenN = inPic(lm) ? seenN + 1 : 0; const st = el.querySelector('.wop-setst'); if (st) { st.textContent = seenN ? "Got you. Let's go…" : 'Looking for you…'; st.classList.toggle('ok', seenN > 0); } if (seenN > 14) startUp(true); return; }
-    if (!C || resting || done || paused) return; const hit = C.feed(lm, ar); if (C.inView) { seenAt = Date.now(); if (lead) lead = false; } else if (!lead && Date.now() - Math.max(seenAt, setAt + 1500) > 3500) goLead(); // can't see you: the partner carries the count
-    how(); if (hit) rep('camera');
+    if (!C || resting || done || paused) return; const hit = C.feed(lm, ar); const T = Date.now();
+    if (C.inView) seenAt = T; else if (!lead && T - Math.max(seenAt, setAt + 1500) > 2500) goLead('unseen'); // can't see you: the partner carries the count
+    if (C.inView && !lead && C.moving > 0.14 && T - Math.max(hitAt, setAt + 1500) > 9000) goLead('missed'); // you're moving but the camera isn't catching the reps: don't leave you stuck
+    how(); if (hit) { hitAt = T; if (lead) { lead = false; how(); if (T - ptAt < 1500) return; } camN++; rep('camera'); } // the camera caught one, so it takes the count back
   };
-  const goLead = () => { if (done || resting || setup || !goal) return; lead = true; if (PT) PT.restart(); how(); };
+  let camN = 0; const goLead = why => { if (done || resting || setup || !goal || lead) return; lead = true; if (useCam) track('count_help', { k: S[i] && S[i].key, why: why || 'nocam', got, mode: C ? C.mode : '', src: C ? C.src : '' }); if (PT) PT.restart(); how(); };
   const startUp = seen => { if (!setup) return; setup = false; VO.say(seen ? "You're in. Let's go." : '', true); draw(); announce(); armCounter(); };
   if (useCam) import('./wocam.js?v=' + APP_V).then(async M => { wcm = M; CAM = await M.startCam({ host: el.querySelector('.wop-feed'), onFrame: onLm, onLost: () => { el.classList.add('camoff'); look(); }, onBack: () => { el.classList.remove('camoff'); look(); }, log: x => track('wocam', x) }); look(); if (done) camStop(); else if (!setup) { draw(); armCounter(); } }).catch(e => { toast('The camera is not available. Follow your partner instead.'); noCam(); if (setup) startUp(false); else { draw(); armCounter(); } });
-  const armCounter = () => { const s = S[i], R1 = wcm && wcm.WCOUNT[s.key]; clearTimeout(leadTm); C = null; lead = false; got = 0; seenAt = 0; goal = !resting && !setup && s.p.n ? s.p.n * (s.p.side ? 2 : 1) : 0;
+  const armCounter = () => { const s = S[i], R1 = wcm && wcm.WCOUNT[s.key]; clearTimeout(leadTm); C = null; lead = false; got = 0; seenAt = 0; hitAt = 0; camN = 0; goal = !resting && !setup && s.p.n ? s.p.n * (s.p.side ? 2 : 1) : 0;
     if (goal && useCam && R1) C = wcm.tracker(R1[0]); if (goal && !C) leadTm = setTimeout(goLead, 4500); // time to hear the move before the count starts
     cnt(); how(); };
   const onNav = () => close(); addEventListener('hashchange', onNav); // back swipe or any page change ends the workout screen
@@ -2200,7 +2204,7 @@ function woPlay(w, WEX, lvl, useCam) {
     sh.innerHTML = `<div class="wop-shc"><h2>End workout?</h2><p class="mu">${pts} of ${S.length} sets done. ${pts >= need ? 'That counts. Save it to keep your streak and move your Journey forward.' : `Finish ${need - pts} more set${need - pts === 1 ? '' : 's'} for it to count toward your Journey.`}</p><button class="btn w" data-keep>Keep going</button><button class="btn w g" data-saveend>${pts >= need ? 'Save and end' : 'End and see my sets'}</button><button class="wop-sk" data-quit>Quit without saving</button></div>`; el.appendChild(sh); };
   // Motivation in the coach's own voice only: once in a longer set, and once in a longer rest. Never over a rep count.
   const pep = setInterval(() => {
-    if (C && goal && !lead && !done && !setup && !paused && !resting && Date.now() - Math.max(lmAt, setAt + 1500) > 3500) goLead(); // no picture at all: the partner keeps the count
+    if (C && goal && !lead && !done && !setup && !paused && !resting && Date.now() - Math.max(lmAt, setAt + 1500) > 3000) goLead('noframes'); // no picture at all: the partner keeps the count
     if (done || setup || paused || pushed || VO.m !== 'coach') return; const s = S[i]; let L = null;
     if (resting) { if (s.rest >= 45 && t <= s.rest - 12 && t > 10) L = PEP.rest; }
     else if (s.p.secs) { const tot = s.p.secs * (s.p.side ? 2 : 1); if (s.p.secs >= 20 && t > 5 && (s.p.side ? t <= tot * 0.75 && t > tot * 0.6 : t <= tot * 0.45)) L = PEP.push; }
@@ -2775,7 +2779,7 @@ async function runAutoSpots(hs, btn, done, g) {
   if (busy) return; busy = true; R.keepAwake(true); btn.disabled = true; const t0 = Date.now();
   const say = t => { btn.textContent = t; };
   try {
-    const S = await import('./spot.js?v=20270102v');
+    const S = await import('./spot.js?v=20270102w');
     const shots = hs.filter(h => SHOTS.has(h.play_type || 'Bucket') && h.play_type !== 'Miss');
     const todo = shots.filter(h => h.shot_x == null);
     say('Opening clips…');
@@ -2801,7 +2805,7 @@ async function runAutoSpots(hs, btn, done, g) {
 }
 // Exact shot spots: tap the 4 paint corners on a frame, once per game (same camera). Every shot with a known shooter is remapped.
 async function calibrateCourt(g, hs, done) {
-  const S = await import('./spot.js?v=20270102v');
+  const S = await import('./spot.js?v=20270102w');
   const clip = hs.find(h => h.path); if (!clip) return toast('No clip to calibrate on.');
   const el = document.createElement('div'); el.className = 'rv'; document.body.append(el); document.documentElement.style.overflow = 'hidden';
   const names = ['Baseline, left corner of the paint', 'Baseline, right corner of the paint', 'Free throw line, right end', 'Free throw line, left end'];
