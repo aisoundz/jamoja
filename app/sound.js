@@ -1,6 +1,6 @@
 // Workout sound: the DJ and the coach. Songs are mixed into each other on the beat, and the coach talks over the music without stopping it.
-import { SONGS } from './songs/songs.js?v=20270102w';
-import { LINES } from './coach/lines.js?v=20270102w';
+import { SONGS } from './songs/songs.js?v=20270102x';
+import { LINES } from './coach/lines.js?v=20270102x';
 
 const LV = { full: 0.8, rest: 0.68, duck: 0.5, count: 0.66 };
 const get = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
@@ -53,7 +53,8 @@ export function mixDecks(ctx, out, a, b, T, M) {
 
 // Everything plays through Web Audio, never an <audio> element: starting an <audio> element while the camera is on makes iPhone pause the camera.
 // iPhone mutes web apps when the phone is on silent. 'playback' tells it this is a music app, so songs and the coach still play. Set before the camera opens.
-const session = t => { try { if (navigator.audioSession && navigator.audioSession.type !== t) navigator.audioSession.type = t; } catch (e) { /* not supported */ } };
+let mic = false; export const talking = () => clips.length > 0 || Date.now() - quietAt < 700;
+const session = t => { if (mic && t === 'playback') t = 'play-and-record'; try { if (navigator.audioSession && navigator.audioSession.type !== t) navigator.audioSession.type = t; } catch (e) { /* not supported */ } };
 function setup() {
   session('playback');
   if (ac) return true;
@@ -62,9 +63,9 @@ function setup() {
 }
 const wake = () => { try { if (ac.state !== 'running') { const p = ac.resume(); if (p) p.catch(() => {}); } } catch (e) { /* running */ } };
 // iPhone stops our sound when something else makes a noise (a call, a screenshot) and does not start it again by itself. Keep asking until it does.
-let reviving = 0, downAt = 0, frozenT = -1, duckAt = 0;
+let cuts = 0, quietAt = 0, reviving = 0, downAt = 0, frozenT = -1, duckAt = 0;
 function revive() {
-  if (reviving || !ac) return; downAt = Date.now(); const why = ac.state;
+  if (reviving || !ac) return; downAt = Date.now(); cuts++; const why = ac.state;
   reviving = setInterval(() => { if (!want && !sil) { clearInterval(reviving); reviving = 0; return; } if (ac.state === 'running') { clearInterval(reviving); reviving = 0; level(0.3); if (want) log('sound_back', { why, ms: Date.now() - downAt }); return; } if (document.visibilityState === 'visible') wake(); }, 250);
 }
 // Checked while a song should be playing.
@@ -117,6 +118,8 @@ function step(d, hard) { if (!Q.length) return; const b = after(d); if (!hard &&
 export const SND = {
   songs: SONGS,
   init(o) { log = o.log || log; },
+  // Listening for voice commands needs the microphone, which is a different sound mode on iPhone.
+  listen(on) { mic = !!on; session(want || sil ? 'playback' : 'auto'); wake(); }, get cuts() { return cuts; },
   on(f) { subs.add(f); return () => subs.delete(f); },
   get musicOn() { return get('jm.music', '1') === '1'; },
   get now() { return cur() || null; },
@@ -179,7 +182,7 @@ export const COACH = {
     Promise.race([Promise.all(parts(t).map(x => LINES[keyOf(x)]).filter(Boolean).map(clip)), late]).then(bs => {
       if (mine !== run) return; let at = Math.max(ac.currentTime + 0.02, chainEnd);
       const how = /^\d+$/.test(String(t).trim()) ? 'count' : 'duck'; // a rep number barely touches the music
-      bs.forEach(b => { const s = ac.createBufferSource(); s.buffer = b; s.connect(voice); SND.duck(true, how); s.onended = () => { clips = clips.filter(x => x !== s); SND.duck(false); }; clips.push(s); s.start(at); at += b.duration + 0.12; }); chainEnd = at;
+      bs.forEach(b => { const s = ac.createBufferSource(); s.buffer = b; s.connect(voice); SND.duck(true, how); s.onended = () => { clips = clips.filter(x => x !== s); quietAt = Date.now(); SND.duck(false); }; clips.push(s); s.start(at); at += b.duration + 0.12; }); chainEnd = at;
     }).catch(() => { if (mine === run) miss(); });
   },
   stop: stopClips,

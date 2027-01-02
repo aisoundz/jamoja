@@ -16,7 +16,7 @@ const TEXT = {
 
 // v: the <video>. host: the box it sits in. video/audio: what to ask for. onReady(stream), onLost(): no frames for 3 seconds. log(props): for debugging.
 export function camera({ v, host, video, audio = false, onReady, onLost, log = () => {}, quiet = () => false }) {
-  let stream = null, had = false, gen = 0, mon = 0, ok = false, seen = 0, lastT = -1, lastAt = 0, lost = false, dead = false;
+  let stream = null, had = false, told = false, gen = 0, mon = 0, ok = false, seen = 0, lastT = -1, lastAt = 0, lost = false, dead = false;
   const cv = document.createElement('canvas'); cv.width = 32; cv.height = 18; const cx = cv.getContext('2d', { willReadFrequently: true });
   const box = document.createElement('div'); box.className = 'cam-st'; box.hidden = true; box.setAttribute('role', 'status'); host.appendChild(box);
   const show = k => {
@@ -64,6 +64,9 @@ export function camera({ v, host, video, audio = false, onReady, onLost, log = (
         // look() is lenient about old frames while starting, so make sure something was really drawn
         if (s !== 'none' && (seen || v.currentTime > 0)) break; s = 'none';
       }
+      // Show as much of the room as the lens can see, and note what the phone really gave us.
+      try { const t0 = track(), c = t0 && t0.getCapabilities ? t0.getCapabilities() : {}, g = t0 ? t0.getSettings() : {}; if (c.zoom && g.zoom > c.zoom.min) await t0.applyConstraints({ advanced: [{ zoom: c.zoom.min }] }); if (!told) { told = true; log({ cam: t0.label, pic: v.videoWidth + 'x' + v.videoHeight, set: g.width + 'x' + g.height, zoom: g.zoom || 0, zmin: c.zoom ? c.zoom.min : 0, scr: innerWidth + 'x' + innerHeight }); } } catch (e) { /* not supported */ }
+      if (my !== gen) return;
       const t = track(); if (s !== 'ok' || tries) log({ why: s, tries, err, muted: !!(t && t.muted), w: v.videoWidth });
       if (s === 'ok') setOk(true); else show(s);
       if (stream) watch(); // the picture can still arrive late: the watcher clears the message when it does

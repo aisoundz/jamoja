@@ -1,9 +1,10 @@
-import * as E from './engine.js?v=20270102w';
-import * as R from './rec.js?v=20270102w';
-import { camera } from './cam.js?v=20270102w';
-import { channel, rooms, battles, drills, auth, profiles, games, players, highlights, fires, posts, postFires, follows, comments, profileViews, notes, pushSubs, dms, blocks, rsvps, courts, live, nextUp, events, stories, books, ratings, storage, mode, ready } from './db.js?v=20270102w';
-import { PRO_LINK } from './config.js?v=20270102w';
-import { SND, COACH, songById, songUrl, slotFor } from './sound.js?v=20270102w';
+import * as E from './engine.js?v=20270102x';
+import * as R from './rec.js?v=20270102x';
+import { camera } from './cam.js?v=20270102x';
+import { channel, rooms, battles, drills, auth, profiles, games, players, highlights, fires, posts, postFires, follows, comments, profileViews, notes, pushSubs, dms, blocks, rsvps, courts, live, nextUp, events, stories, books, ratings, storage, mode, ready } from './db.js?v=20270102x';
+import { PRO_LINK } from './config.js?v=20270102x';
+import { SND, COACH, songById, songUrl, slotFor, talking } from './sound.js?v=20270102x';
+import { listen, canListen, handUp } from './vcmd.js?v=20270102x';
 const LEVELS = ['Recreation', 'High school', 'College', 'Pro'];
 const LV = { Recreation: 'REC', 'High school': 'HS', College: 'COLLEGE', Pro: 'PRO' };
 const lvBadge = p => p && p.level ? `<span class="lv">${LV[p.level]}</span>` : '';
@@ -28,7 +29,7 @@ async function toJpeg(file, max = 1440) {
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
   return new Promise(r => c.toBlob(b => b.arrayBuffer().then(a => r(new Uint8Array(a))), 'image/jpeg', 0.85));
 }
-const APP_V = '20270102w';
+const APP_V = '20270102x';
 // Moving from biz.higherthan7.com/jamoja to jamoja.io: the old address hands over this phone's Jamoja settings
 // (levels, program, rim spots, goals) in ?carry=. Logins don't move: people sign in once more.
 try { const cq = new URLSearchParams(location.search).get('carry'); if (cq) { const o = JSON.parse(decodeURIComponent(escape(atob(cq)))); for (const k in o) if (/^jm\./.test(k) && typeof o[k] === 'string' && localStorage.getItem(k) == null) localStorage.setItem(k, o[k]); history.replaceState(null, '', location.pathname + location.hash); } } catch (e) { /* nothing to carry */ }
@@ -2024,11 +2025,13 @@ async function workoutPage(id) {
   const row = (x, circ) => { const e = WEX[x.key]; const p = woParse(x.t || x[lvl]); return `<details class="wo-mv"><summary><span class="wo-fig">${e.svg}</span><span><b>${esc(x.label || e.name)}</b><span class="mu">${circ ? woTgt(p) : `${p.sets} x ${woTgt(p)}`}${x.note ? ' · ' + esc(x.note) : ''}</span></span></summary>${woHow(e)}</details>`; };
   V.innerHTML = `<a class="mu" href="${w.book ? '#/journey' : '#/workouts'}">‹ ${w.book ? 'Journey' : 'Workouts'}</a><span class="wo-day" style="display:block;margin-top:10px">${esc(w.day)}${w.book ? ' · Journey' : ` · ${lvl === 'p' ? 'Pro' : 'Rookie'}`}</span><h1 style="margin-top:2px">${esc(w.name)}</h1><p class="mu">${esc(w.blurb)}</p><p class="wo-meta">⏱ About ${woMins(w, lvl)} min · 🏠 ${esc(w.space)}</p>
     <label class="wo-camt"><input type="checkbox" data-cam ${woCamOn() ? 'checked' : ''}> <span><b>📷 Camera counts my reps</b><span class="mu">Prop your phone up and Jamoja counts squats, lunges, push-ups and jumps for you. The picture stays on your phone. It is never recorded or uploaded.</span></span></label>
+    <label class="wo-camt"><input type="checkbox" data-vcm> <span><b>🎤 Voice commands</b><span class="mu">Say "next", "skip" or "pause" so you don't have to touch the screen. Your phone's own speech service turns your words into text. You can also hold one hand above your head for next.</span></span></label>
     <button class="btn w wo-go">Start workout</button><p class="mu" style="font-size:13px;margin:8px 0 4px">Start with 2 to 3 minutes of easy movement: jumping jacks, inchworms and a few bodyweight squats. Stop if anything hurts, and check with a doctor first if you have an injury or a health condition. Young athletes should train with an adult around.</p>
     <h2>The moves <span class="mu" style="font-size:14px;font-weight:600">tap one to see how</span></h2>
     ${w.items.map(it => it.circuit ? `<div class="wo-circ"><b>Circuit · ${it.rounds || it[lvl]} rounds</b><span class="mu">${it.note ? esc(it.note) + ' ' : ''}Rest ${it.rest} sec after each round.</span>${it.items.map(x => row(x, true)).join('')}</div>` : row(it)).join('')}
     ${w.after ? `<p class="mu">${esc(w.after)}</p>` : ''}${woBook(BOOK)}`;
   const cb = V.querySelector('[data-cam]'); cb.onchange = () => { try { localStorage.setItem('jm.wocam', cb.checked ? '1' : '0'); } catch (e) { /* private mode */ } };
+  const vb = V.querySelector('[data-vcm]'); try { vb.checked = localStorage.getItem('jm.wovoice') === '1'; } catch (e) { /* private mode */ } vb.onchange = () => { try { localStorage.setItem('jm.wovoice', vb.checked ? '1' : '0'); } catch (e) { /* private mode */ } };
   V.querySelector('.wo-go').onclick = () => woPlay(w, WEX, lvl, cb.checked);
   if (qs().get('go') === '1') { history.replaceState(null, '', '#/workout/' + id); woPlay(w, WEX, lvl, woCamOn()); }
 }
@@ -2109,14 +2112,22 @@ function woPlay(w, WEX, lvl, useCam) {
   const look = () => { const v0 = useCam ? pref('woview', 'me') : 'coach', off = el.classList.contains('camoff'), v = off && v0 !== 'split' ? 'coach' : v0 === 'me' && resting ? 'coach' : v0; for (const k of ['me', 'split', 'coach', 'solo']) el.classList.toggle('v-' + k, k === v); el.classList.toggle('pl', pref('woside', 'r') === 'l'); if (PT) PT.cutout(v === 'me'); if (CAM) CAM.lines = pref('wolines', '1') === '1'; };
   const phTm = setInterval(() => { const b = el.querySelector('.wop-ph'); if (!b) return; const q = PT && !resting && !setup && !paused && !done ? PT.phase : null, x = q && q.t ? q.t + (q.n > 0 ? ' ' + q.n : '') : ''; if (b.textContent !== x) { b.textContent = x; b.classList.toggle('hot', /!/.test(x)); }
     // Always say who is counting, so it is never a mystery.
-    const g = el.querySelector('.wop-tip'); if (!g) return; const s = S[i], m = !useCam || resting || setup || paused || done ? '' : s && s.p.secs ? 'Timed hold. Follow the clock.' : !goal ? '' : lead ? (C && C.inView ? 'Your partner is counting. Match the pace.' : "Can't see you. Your partner is counting.") : C && C.inView ? 'Tracking you' : 'Looking for you…'; if (g.dataset.m !== m) { g.dataset.m = m; g.textContent = m; g.hidden = !m; g.classList.toggle('ok', m === 'Tracking you'); } }, 80);
+    const g = el.querySelector('.wop-tip'); if (!g) return; const s = S[i], m = handP ? '✋ Hold it… next' : resting && useCam && pref('wohand', '1') === '1' && !el.classList.contains('camoff') ? (VC ? 'Say “next” or raise a hand to skip' : 'Raise a hand to skip the rest') : !useCam || resting || setup || paused || done ? '' : s && s.p.secs ? 'Timed hold. Follow the clock.' : !goal ? '' : lead ? (C && C.inView ? 'Your partner is counting. Match the pace.' : "Can't see you. Your partner is counting.") : C && C.inView ? 'Tracking you' : 'Looking for you…'; if (g.dataset.m !== m) { g.dataset.m = m; g.textContent = m; g.hidden = !m; g.classList.toggle('ok', m === 'Tracking you'); } }, 80);
   let PL = null; const sheet = html => { const s = document.createElement('div'); s.className = 'wop-sheet wop-opt'; s.innerHTML = `<div class="wop-shc"><button type="button" class="wop-shx" data-shx aria-label="Close">✕</button>${html}</div>`; s.addEventListener('click', e => { if (e.target === s || e.target.closest('[data-shx]')) { e.stopPropagation(); if (PL) { PL.off(); PL = null; } s.remove(); } }); el.appendChild(s); return s; };
   const openPlayer = () => { PL = musicPlayer(); sheet('').querySelector('.wop-shc').append(PL.el); };
   const openOpts = () => { const s = sheet('<h2>Your screen</h2><div class="wop-vs"></div><div class="wop-tg"></div>'); const V4 = [['me', 'Me + partner'], ['split', 'Side by side'], ['coach', 'Partner big'], ['solo', 'Just me']];
     const dr = () => { const v = pref('woview', 'me'); s.querySelector('.wop-vs').innerHTML = V4.map(([k, n]) => `<button type="button" data-vw="${k}" class="${v === k ? 'on' : ''}" aria-pressed="${v === k}"${useCam ? '' : ' disabled'}><i class="vi-${k}"><b></b><u></u></i>${n}</button>`).join('');
-      const T = [...(useCam ? [['wolines', 'Lines on my body', 'Shows what the camera tracks', pref('wolines', '1') === '1'], ['woside', 'Partner on the left', 'Moves your partner to the other corner', pref('woside', 'r') === 'l']] : []), ['voice', 'Coach voice', 'Counts reps and calls the next move', VO.m !== 'off'], ['woorder', 'New move every set', 'Off: finish all sets of one move first. Starts with your next workout', woMix()]];
+      const T = [...(useCam ? [['wolines', 'Lines on my body', 'Shows what the camera tracks', pref('wolines', '1') === '1'], ['woside', 'Partner on the left', 'Moves your partner to the other corner', pref('woside', 'r') === 'l']] : []), ['voice', 'Coach voice', 'Counts reps and calls the next move', VO.m !== 'off'], ...(useCam ? [['wohand', 'Raise a hand for next', 'Hold one hand above your head for a second', pref('wohand', '1') === '1']] : []), ['wovoice', 'Voice commands', 'Say “next”, “skip”, “pause” or “next song”. Uses your microphone', !!VC], ['woorder', 'New move every set', 'Off: finish all sets of one move first. Starts with your next workout', woMix()]];
       s.querySelector('.wop-tg').innerHTML = T.map(([k, n, d, on]) => `<button type="button" data-tg2="${k}" role="switch" aria-checked="${on}" class="${on ? 'on' : ''}"><span><b>${n}</b><span>${d}</span></span><i></i></button>`).join(''); }; dr();
-    s.addEventListener('click', e => { const v = e.target.closest('[data-vw]'), k = e.target.closest('[data-tg2]'); if (!v && !k) return; e.stopPropagation(); if (v) { setPref('woview', v.dataset.vw); track('workout_view_mode', { v: v.dataset.vw }); } else { const n = k.dataset.tg2, on = k.getAttribute('aria-checked') !== 'true'; if (n === 'voice') coachSet(on); else setPref(n, n === 'woside' ? (on ? 'l' : 'r') : n === 'woorder' ? (on ? 'mix' : 'sets') : on ? '1' : '0'); track('workout_opt', { n, on }); } dr(); look(); }); };
+    s.addEventListener('click', e => { const v = e.target.closest('[data-vw]'), k = e.target.closest('[data-tg2]'); if (!v && !k) return; e.stopPropagation(); if (v) { setPref('woview', v.dataset.vw); track('workout_view_mode', { v: v.dataset.vw }); } else { const n = k.dataset.tg2, on = k.getAttribute('aria-checked') !== 'true'; if (n === 'voice') coachSet(on); else if (n === 'wovoice') { setPref(n, on ? '1' : '0'); if (on) voiceOn(); else if (VC) { VC.stop(); voiceOff(); } } else setPref(n, n === 'woside' ? (on ? 'l' : 'r') : n === 'woorder' ? (on ? 'mix' : 'sets') : on ? '1' : '0'); track('workout_opt', { n, on }); } dr(); look(); }); };
+  // Hands-free: say "next", "skip" or "pause", or hold one hand up.
+  let VC = null, vm = null, hand = null, handP = 0, cut0 = 0; const press = q => { const b = el.querySelector('.wop-ui ' + q); if (b) b.click(); return !!b; };
+  const act = (k, by) => { if (done || el.querySelector('.wop-sheet')) return; if (setup) { if (k === 'next' || k === 'skip' || k === 'resume') startUp(true); return; } track('hands_free', { k, by, rest: resting });
+    if (k === 'nextsong') SND.next(); else if (k === 'prevsong') SND.prev(); else if (k === 'pause') { if (!paused && !resting) press('[data-pause]'); } else if (k === 'resume') { if (paused) press('[data-pause]'); else if (resting) press('[data-skip]'); } else { if (paused) press('[data-pause]'); if (k === 'skip' || resting) press('[data-skip]'); else press(goal && !got ? '[data-skip]' : '[data-done]') || press('[data-skip]'); }
+    toast({ nextsong: 'Next song', prevsong: 'Song before', pause: 'Paused', resume: "Let's go", skip: 'Skipped', next: 'Next' }[k]); };
+  const voiceOff = why => { VC = null; SND.listen(false); if (why) { setPref('wovoice', '0'); toast({ blocked: 'Voice commands need the microphone. Allow it in your browser settings, or raise a hand for next.', music: 'Your phone was cutting the music, so voice commands are off. Raise a hand for next.' }[why] || "Voice commands don't work in this browser. Try Safari, or raise a hand for next."); } };
+  const voiceOn = () => { if (VC) return; if (!canListen()) return voiceOff('none'); SND.listen(true); cut0 = SND.cuts; VC = listen({ onCmd: k => act(k, 'voice'), deaf: talking, onOff: voiceOff, log: x => track('voice_cmd', x) }); const at = Date.now(), wt = setInterval(() => { if (!VC || done) return clearInterval(wt); if (SND.cuts - cut0 >= 4 && Date.now() - at < 60000) { clearInterval(wt); VC.stop(); track('voice_cmd', { off: 'music' }); voiceOff('music'); } }, 1000); };
+  if (pref('wovoice', '0') === '1') voiceOn();
   const camStop = () => { try { CAM && CAM.stop(); } catch (e) { /* closed */ } CAM = null; };
   const cnt = () => { const b = el.querySelector('.wop-cnt'); if (!b) return; b.hidden = !goal || resting || setup; b.innerHTML = `<b>${got}</b> / ${goal}<small>tap to add</small>`; };
   const how = () => { const p = el.querySelector('.wop-ct'); if (!p) return; const nt = S[i] && S[i].note, x = !goal ? nt || '' : lead ? (nt || 'Keep up with your partner') : useCam && C ? (C.mode === 'none' ? 'Looking for you…' : '📷 Counting your reps') : nt || ''; if (p.textContent !== x) p.textContent = x; };
@@ -2124,6 +2135,7 @@ function woPlay(w, WEX, lvl, useCam) {
   const rep = by => { if (!goal || done || resting || got >= goal) return; got++; repsDone++; cnt(); VO.say(String(got), true); const s = S[i]; if (s.p.side && got === s.p.n) { VO.say('Switch sides', false); if (PT) PT.flip(true); }
     if (got >= goal) { goal = 0; C = null; lead = false; clearTimeout(leadTm); track('set_counted', { by, k: s.key, cam: camN, of: got }); pts++; setTimeout(() => { if (!done && !resting) afterSet(); }, by === 'partner' ? 1400 : 600); } };
   let lmAt = 0, hitAt = 0, ptAt = 0; const onLm = (lm, ar) => { lmAt = Date.now();
+    if (pref('wohand', '1') === '1' && !paused && !(!resting && ptMod && S[i] && ptMod.isFloor(S[i].key))) { hand = hand || handUp(); const q = hand(lm); handP = q > 0.15 && q < 2 ? q : 0; if (q === 2 && !setup) { act('next', 'hand'); return; } } else handP = 0;
     if (setup) { seenN = inPic(lm) ? seenN + 1 : 0; const st = el.querySelector('.wop-setst'); if (st) { st.textContent = seenN ? "Got you. Let's go…" : 'Looking for you…'; st.classList.toggle('ok', seenN > 0); } if (seenN > 14) startUp(true); return; }
     if (!C || resting || done || paused) return; const hit = C.feed(lm, ar); const T = Date.now();
     if (C.inView) seenAt = T; else if (!lead && T - Math.max(seenAt, setAt + 1500) > 2500) goLead('unseen'); // can't see you: the partner carries the count
@@ -2138,9 +2150,9 @@ function woPlay(w, WEX, lvl, useCam) {
     cnt(); how(); };
   const onNav = () => close(); addEventListener('hashchange', onNav); // back swipe or any page change ends the workout screen
   const ptStop = () => { clearTimeout(leadTm); try { PT && PT.stop(); } catch (e) { /* gone */ } PT = null; };
-  const close = () => { done = true; VO.clips = false; clearInterval(phTm); if (PL) { PL.off(); PL = null; } ptStop(); removeEventListener('hashchange', onNav); camStop(); clearInterval(tm); clearInterval(runTm); clearInterval(pep); VO.stop(); SND.stop(); mus.off(); R.keepAwake(false); el.remove(); document.documentElement.style.overflow = ''; };
+  const close = () => { done = true; VO.clips = false; if (VC) { VC.stop(); voiceOff(); } clearInterval(phTm); if (PL) { PL.off(); PL = null; } ptStop(); removeEventListener('hashchange', onNav); camStop(); clearInterval(tm); clearInterval(runTm); clearInterval(pep); VO.stop(); SND.stop(); mus.off(); R.keepAwake(false); el.remove(); document.documentElement.style.overflow = ''; };
   const finish = async () => {
-    done = true; clearInterval(phTm); if (PL) { PL.off(); PL = null; } const song = SND.top() || SND.now; let hero = null; try { const k = [...S.slice(0, i + 1)].reverse().find(s => s.p.n && /squat|lunge|jump|push|snap|rdl|sprint/.test(s.key)) || S[0]; hero = PT ? PT.snap({ key: k.key, label: '' }, 1080, 860) : null; } catch (e) { hero = null; } ptStop(); camStop(); clearInterval(tm); clearInterval(pep); SND.rest(true); const secs = Math.min(7200, Math.round((Date.now() - t0) / 1000)); const clean = skips === 0, bonus = clean ? 10 : 0, counts = pts >= Math.ceil(S.length / 2); track('workout_done', { w: w.id, lvl, secs, pts, skips, song: song ? song.id : null, music: SND.musicOn });
+    done = true; if (VC) { VC.stop(); voiceOff(); } clearInterval(phTm); if (PL) { PL.off(); PL = null; } const song = SND.top() || SND.now; let hero = null; try { const k = [...S.slice(0, i + 1)].reverse().find(s => s.p.n && /squat|lunge|jump|push|snap|rdl|sprint/.test(s.key)) || S[0]; hero = PT ? PT.snap({ key: k.key, label: '' }, 1080, 860) : null; } catch (e) { hero = null; } ptStop(); camStop(); clearInterval(tm); clearInterval(pep); SND.rest(true); const secs = Math.min(7200, Math.round((Date.now() - t0) / 1000)); const clean = skips === 0, bonus = clean ? 10 : 0, counts = pts >= Math.ceil(S.length / 2); track('workout_done', { w: w.id, lvl, secs, pts, skips, song: song ? song.id : null, music: SND.musicOn });
     const card = o => woStoryCard({ w, hero, fig: WEX[S[0].key].svg, sets: pts, reps: repsDone, mins: Math.max(1, Math.round(secs / 60)), song: SND.musicOn ? song : null, ...o });
     // The share button opens the phone's own share sheet with the picture, so it can go to Instagram, TikTok, Messages or the camera roll.
     const shareBox = '<div class="wop-share" hidden><img alt="Your workout card"><button class="btn w" data-share>Share my workout</button></div>';
@@ -2779,7 +2791,7 @@ async function runAutoSpots(hs, btn, done, g) {
   if (busy) return; busy = true; R.keepAwake(true); btn.disabled = true; const t0 = Date.now();
   const say = t => { btn.textContent = t; };
   try {
-    const S = await import('./spot.js?v=20270102w');
+    const S = await import('./spot.js?v=20270102x');
     const shots = hs.filter(h => SHOTS.has(h.play_type || 'Bucket') && h.play_type !== 'Miss');
     const todo = shots.filter(h => h.shot_x == null);
     say('Opening clips…');
@@ -2805,7 +2817,7 @@ async function runAutoSpots(hs, btn, done, g) {
 }
 // Exact shot spots: tap the 4 paint corners on a frame, once per game (same camera). Every shot with a known shooter is remapped.
 async function calibrateCourt(g, hs, done) {
-  const S = await import('./spot.js?v=20270102w');
+  const S = await import('./spot.js?v=20270102x');
   const clip = hs.find(h => h.path); if (!clip) return toast('No clip to calibrate on.');
   const el = document.createElement('div'); el.className = 'rv'; document.body.append(el); document.documentElement.style.overflow = 'hidden';
   const names = ['Baseline, left corner of the paint', 'Baseline, right corner of the paint', 'Free throw line, right end', 'Free throw line, left end'];

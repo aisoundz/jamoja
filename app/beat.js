@@ -51,7 +51,7 @@ export async function beatGame({ lvl = 'pro', seed = 1, logo = null, base = 'ven
   el.querySelector('.bt-x').onclick = () => { cleanup(); resolveFn(null); };
 
   try {
-    const [Pose] = await Promise.all([loadPose(base), new Promise((ok, no) => { CAM = camera({ v, host: el.querySelector('.bt-stage'), video: { facingMode: { ideal: 'user' }, width: { ideal: 720 }, height: { ideal: 1280 }, frameRate: { ideal: 30 } }, log, onReady: s0 => { stream = s0; ok(); } }); CAM.open().catch(no); })]);
+    const [Pose] = await Promise.all([loadPose(base), new Promise((ok, no) => { CAM = camera({ v, host: el.querySelector('.bt-stage'), video: { facingMode: { ideal: 'user' }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }, log, onReady: s0 => { stream = s0; ok(); } }); CAM.open().catch(no); })]);
     pose = new Pose({ locateFile: f => base + f });
     pose.setOptions({ modelComplexity: 0, smoothLandmarks: true, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
     pose.onResults(r => { lm = r.poseLandmarks || null; });

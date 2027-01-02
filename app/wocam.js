@@ -1,7 +1,7 @@
 // Workout camera: the front camera watches the athlete (MediaPipe Pose, self-hosted in vendor/pose) and counts reps
 // from joint angles. Counting is strict on purpose: a rep only counts after a clear down then a clear up, with the
 // joints it needs actually in view. A wrong count is worse than no count, so moves it can't judge keep the Done button.
-import { camera } from './cam.js?v=20270102w';
+import { camera } from './cam.js?v=20270102x';
 
 // Which rule counts each move, plus a tip for where to put the phone.
 export const WCOUNT = {
@@ -115,12 +115,14 @@ function loadPose(base) {
   return poseLib;
 }
 const BONES = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28]];
+// Ask for the camera in landscape numbers, even for a phone held upright. Asking an iPhone for a tall picture makes Safari send a sideways, zoomed-in slice;
+// asking this way, Safari picks the full picture and turns it upright.
 // Opens the front camera in host, draws the skeleton, and calls onFrame(landmarks) for every tracked frame.
 export async function startCam({ host, onFrame, onLost: lostCb = () => {}, onBack = () => {}, log = () => {}, base = 'vendor/pose/' }) {
   host.innerHTML = '<video playsinline muted autoplay></video><canvas></canvas>';
   const v = host.querySelector('video'), cv = host.querySelector('canvas'), cx = cv.getContext('2d');
   let CAM = null, pose = null, lines = true, busy = false, stopped = false, raf = 0, lm = null, sentAt = 0, seq = 0, reopen = 0;
-  const [Pose] = await Promise.all([loadPose(base), new Promise((ok, no) => { CAM = camera({ v, host, video: { facingMode: { ideal: 'user' }, width: { ideal: 720 }, height: { ideal: 1280 }, frameRate: { ideal: 30 } }, log, onReady: () => { ok(); if (reopen) onBack(); }, onLost: cut => { // iPhone can pause the camera (sound, a call, a notification): reopen it by itself
+  const [Pose] = await Promise.all([loadPose(base), new Promise((ok, no) => { CAM = camera({ v, host, video: { facingMode: { ideal: 'user' }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }, log, onReady: () => { ok(); if (reopen) onBack(); }, onLost: cut => { // iPhone can pause the camera (sound, a call, a notification): reopen it by itself
     if (stopped || reopen >= 5) return; if (document.hidden) { addEventListener('visibilitychange', () => { if (!stopped && !document.hidden && CAM && !CAM.ok) CAM.open().catch(() => {}); }, { once: true }); return; } reopen++; log({ reopen }); try { lostCb(reopen, cut); } catch (e) { /* ignore */ }
     // iPhone usually gives the picture back by itself a moment after an interruption. Asking for the camera again can bring up a permission prompt, so wait first.
     setTimeout(() => { if (!stopped && !CAM.ok) CAM.open().catch(() => {}); }, cut ? 5000 : 400); } }); CAM.open().catch(no); })]);
