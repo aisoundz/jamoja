@@ -1,6 +1,6 @@
 // Workout sound: the DJ and the coach. Songs are mixed into each other on the beat, and the coach talks over the music without stopping it.
-import { SONGS } from './songs/songs.js?v=20270103c';
-import { LINES } from './coach/lines.js?v=20270103c';
+import { SONGS } from './songs/songs.js?v=20270103d';
+import { LINES } from './coach/lines.js?v=20270103d';
 
 const LV = { full: 0.8, rest: 0.68, duck: 0.5, count: 0.66 };
 const get = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
@@ -58,7 +58,7 @@ const session = t => { if (mic && t === 'playback') t = 'play-and-record'; try {
 function setup() {
   session('playback');
   if (ac) return true;
-  try { ac = new (window.AudioContext || window.webkitAudioContext)(); gain = ac.createGain(); gain.gain.value = 0; const lim = ac.createDynamicsCompressor(); lim.threshold.value = -4; lim.knee.value = 3; lim.ratio.value = 12; lim.attack.value = 0.002; lim.release.value = 0.12; gain.connect(lim); lim.connect(ac.destination); voice = ac.createGain(); voice.gain.value = 1.35; voice.connect(lim); ac.onstatechange = () => { if (ac.state !== 'running') revive(); }; } catch (e) { ac = null; return false; }
+  try { ac = new (window.AudioContext || window.webkitAudioContext)(); gain = ac.createGain(); gain.gain.value = 0; const lim = ac.createDynamicsCompressor(); lim.threshold.value = -4; lim.knee.value = 3; lim.ratio.value = 12; lim.attack.value = 0.002; lim.release.value = 0.12; gain.connect(lim); lim.connect(ac.destination); voice = ac.createGain(); voice.gain.value = 1.35; voice.connect(lim); ac.onstatechange = () => { if (ac.state !== 'running' && (want || sil)) revive(); }; } catch (e) { ac = null; return false; }
   return true;
 }
 const wake = () => { try { if (ac.state !== 'running') { const p = ac.resume(); if (p) p.catch(() => {}); } } catch (e) { /* running */ } };
@@ -160,7 +160,7 @@ export const SND = {
   camLost() { return false; }, camBack() { return false; },
   // The song they trained to longest in this workout.
   top() { const e = Object.entries(heard).filter(x => x[1] > 15).sort((a, b) => b[1] - a[1])[0]; return e ? songById(e[0]) : null; },
-  stop() { want = false; ducks = []; loading = false; tok++; stopClips(); clearInterval(tick); clearTimeout(hold); level(0.35); const mine = tok; where = ''; setTimeout(() => { if (mine !== tok || want) return; halt(); pos = 0; silence(false); bufs.clear(); session('auto'); }, 400); emit(); },
+  stop() { want = false; ducks = []; loading = false; tok++; stopClips(); clearInterval(tick); clearTimeout(hold); level(0.35); const mine = tok; where = ''; setTimeout(() => { if (mine !== tok || want) return; halt(); pos = 0; silence(false); bufs.clear(); mic = false; session('auto'); try { const q = ac && ac.suspend(); if (q) q.catch(() => {}); } catch (e) { /* closed */ } }, 400); emit(); }, // fully off, so the phone stops showing that something is playing
   liked: id => likedList().includes(id),
   like(id) { const a = likedList(), on = !a.includes(id); put('jm.songlikes', (on ? [...a, id] : a.filter(x => x !== id)).join(',')); log('song_like', { s: id, on }); emit(); return on; },
 };
@@ -179,7 +179,7 @@ export const COACH = {
   preload(ts) { if (!this.on || !setup()) return; const q = [...new Set(ts.flatMap(parts).map(x => LINES[keyOf(x)]).filter(Boolean))]; const go = () => { const f = q.shift(); if (f) clip(f).catch(() => {}).then(go); }; go(); go(); go(); },
   // Plays the line in the recorded voice. Calls back with false if it can't, so the phone's voice can take over.
   say(t, cut, miss) {
-    if (!setup()) return miss(); if (cut) stopClips(); const mine = run;
+    if (!setup()) return miss(); wake(); if (cut) stopClips(); const mine = run;
     const late = new Promise((_, no) => setTimeout(() => no(new Error('slow')), 2500));
     const before = cut ? Promise.resolve() : pend; pend = Promise.race([Promise.all(parts(t).map(x => LINES[keyOf(x)]).filter(Boolean).map(clip)).then(bs => before.then(() => bs)), late]).then(bs => {
       if (mine !== run) return; let at = Math.max(ac.currentTime + 0.02, chainEnd);
