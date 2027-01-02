@@ -1,6 +1,6 @@
 // Workout sound: the DJ and the coach. Songs are mixed into each other on the beat, and the coach talks over the music without stopping it.
-import { SONGS } from './songs/songs.js?v=20270102y';
-import { LINES } from './coach/lines.js?v=20270102y';
+import { SONGS } from './songs/songs.js?v=20270103c';
+import { LINES } from './coach/lines.js?v=20270103c';
 
 const LV = { full: 0.8, rest: 0.68, duck: 0.5, count: 0.66 };
 const get = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
@@ -167,22 +167,24 @@ export const SND = {
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && ac && (want || sil)) wake(); });
 
 // ---------- The recorded coach
-const buf = {}; let clips = [], chainEnd = 0, run = 0;
-const clip = f => buf[f] || (buf[f] = fetch(`coach/${f}?v=2`).then(r => { if (!r.ok) throw new Error('missing'); return r.arrayBuffer(); }).then(b => new Promise((ok, no) => { const p = ac.decodeAudioData(b, ok, no); if (p && p.then) p.then(ok, no); })).catch(e => { delete buf[f]; throw e; }));
+const buf = {}; let clips = [], chainEnd = 0, run = 0, pend = Promise.resolve(); // pend: the line asked for last. Lines play in the order they were asked for, one at a time
+const clip = f => buf[f] || (buf[f] = fetch(`coach/${f}`).then(r => { if (!r.ok) throw new Error('missing'); return r.arrayBuffer(); }).then(b => new Promise((ok, no) => { const p = ac.decodeAudioData(b, ok, no); if (p && p.then) p.then(ok, no); })).catch(e => { delete buf[f]; throw e; }));
 function stopClips() { run++; clips.forEach(c => { c.onended = null; try { c.stop(); } catch (e) { /* ended */ } SND.duck(false); }); clips = []; chainEnd = 0; }
 const parts = t => LINES[keyOf(t)] ? [t] : sentences(t); // a line recorded whole plays as one clip
 export const COACH = {
   get on() { return Object.keys(LINES).length > 0; },
+  full: t => { const s = parts(t); return !!s.length && s.every(x => LINES[keyOf(x)]); }, // every word of it is recorded
+  get line() { return clips.some(c => c.how === 'duck'); }, // saying something other than a rep number
   has: t => { const s = parts(t); return !!s.length && s.some(x => LINES[keyOf(x)]); },
   preload(ts) { if (!this.on || !setup()) return; const q = [...new Set(ts.flatMap(parts).map(x => LINES[keyOf(x)]).filter(Boolean))]; const go = () => { const f = q.shift(); if (f) clip(f).catch(() => {}).then(go); }; go(); go(); go(); },
   // Plays the line in the recorded voice. Calls back with false if it can't, so the phone's voice can take over.
   say(t, cut, miss) {
     if (!setup()) return miss(); if (cut) stopClips(); const mine = run;
-    const late = new Promise((_, no) => setTimeout(() => no(new Error('slow')), 1500));
-    Promise.race([Promise.all(parts(t).map(x => LINES[keyOf(x)]).filter(Boolean).map(clip)), late]).then(bs => {
+    const late = new Promise((_, no) => setTimeout(() => no(new Error('slow')), 2500));
+    const before = cut ? Promise.resolve() : pend; pend = Promise.race([Promise.all(parts(t).map(x => LINES[keyOf(x)]).filter(Boolean).map(clip)).then(bs => before.then(() => bs)), late]).then(bs => {
       if (mine !== run) return; let at = Math.max(ac.currentTime + 0.02, chainEnd);
       const how = /^\d+$/.test(String(t).trim()) ? 'count' : 'duck'; // a rep number barely touches the music
-      bs.forEach(b => { const s = ac.createBufferSource(); s.buffer = b; s.connect(voice); SND.duck(true, how); s.onended = () => { clips = clips.filter(x => x !== s); quietAt = Date.now(); SND.duck(false); }; clips.push(s); s.start(at); at += b.duration + 0.12; }); chainEnd = at;
+      bs.forEach(b => { const s = ac.createBufferSource(); s.buffer = b; s.how = how; s.connect(voice); SND.duck(true, how); s.onended = () => { clips = clips.filter(x => x !== s); quietAt = Date.now(); SND.duck(false); }; clips.push(s); s.start(at); at += b.duration + 0.12; }); chainEnd = at;
     }).catch(() => { if (mine === run) miss(); });
   },
   stop: stopClips,

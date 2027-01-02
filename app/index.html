@@ -594,6 +594,7 @@ html:not(.pwa) .wop{padding-bottom:calc(env(safe-area-inset-bottom) + 80px)}
 .top{background:#0a0a0b!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 .wop.wcam.resting .wop-top{position:static;text-shadow:none;color:var(--mu)}
 .wop.wcam.setup .wop-cam{height:58vh}.wop-setup{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;max-width:420px}.wop-setup h2{margin:6px 0 0}.wop-setup p{margin:2px 0;color:var(--mu)}.wop-setup p b{color:var(--ink)}
+.wop-step{position:absolute;left:16px;right:16px;top:calc(env(safe-area-inset-top) + 150px);z-index:6;background:rgba(10,10,11,.92);border:2px solid var(--o);border-radius:18px;padding:16px;text-align:center;color:#fff}.wop-step[hidden]{display:none}.wop-step b{display:block;font-size:22px;line-height:1.2}.wop-step span{display:block;margin:6px 0 12px;font-size:16px}.wop-step button{background:#ffffff1f;color:#fff;border:0;border-radius:999px;padding:12px 16px;font:inherit;font-weight:700;min-height:44px}
 .wop-setst{font-weight:800;color:var(--o)!important;font-size:16px}.wop-setst.ok{color:#3ddc84!important}
 .wop.wcam .wop-p{background:rgba(10,10,11,.75);border-radius:999px;padding:3px 10px;text-shadow:none}
 .wop-top .wop-x{font:700 14px Inter,sans-serif;background:rgba(10,10,11,.7);border-radius:999px;padding:6px 12px;width:auto}.wop-mu{background:rgba(10,10,11,.7);border:0;border-radius:999px;font-size:16px;padding:5px 10px;color:#fff}
@@ -635,6 +636,7 @@ html:not(.pwa) .wop{padding-bottom:calc(env(safe-area-inset-bottom) + 80px)}
 .wop-mus .wm-v{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;color:var(--mu)}.wop-mus .wm-v.on{color:var(--o)}.wop-mus .wm-v svg{width:22px;height:22px;fill:none!important;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.wm-v small{font:700 10px/1.1 Inter,sans-serif}
 .wop.wcam .wop-tip{top:calc(env(safe-area-inset-top) + 116px);font-size:13px;font-weight:600;padding:6px 12px;border-color:#ffffff2e;z-index:4;pointer-events:none}.wop.wcam .wop-tip[hidden]{display:none}.wop.wcam .wop-tip.ok::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:#34c759;margin-right:7px}.wop.v-coach:not(.nocam) .wop-tip{left:calc(50% + 54px);max-width:calc(100% - 130px)}
 .wop.wcam.resting.v-coach:not(.nocam) .wop-tip{top:calc(env(safe-area-inset-top) + 62px)}
+.wop-say{position:fixed;left:50%;top:34%;transform:translate(-50%,8px);z-index:9999;max-width:calc(100% - 48px);width:max-content;padding:14px 20px;border-radius:18px;background:rgba(10,10,11,.86);border:1px solid var(--o);color:#fff;font:700 22px/1.25 Inter,sans-serif;text-align:center;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none}.wop-say.on{opacity:1;transform:translate(-50%,0)}
 @media (prefers-reduced-motion:reduce){.mp-art.on i{animation:none;height:60%}}
 </style>
 </head>
@@ -642,14 +644,14 @@ html:not(.pwa) .wop{padding-bottom:calc(env(safe-area-inset-bottom) + 80px)}
 <header class="top"><a class="logo" href="#/" aria-label="Jamoja home">JAM<i></i>JA</a><div class="tr" id="tr"></div></header>
 <nav class="bn" id="nav" hidden aria-label="Main"></nav>
 <main id="view" aria-live="polite"><p class="mu">Loading…</p></main>
-<script>window.JM_V='20270102y';
+<script>window.JM_V='20270103c';
 // Safety net: if the app has not started in 10 s (a stale or failed file), offer a clean reload instead of "Loading…" forever.
 window.addEventListener('error', e => { window.JM_ERR = (e && e.message) || 'error'; }, true);
 setTimeout(() => { if (window.JM_BOOTED) return; const v = document.getElementById('view'); if (!v) return;
   v.innerHTML = '<div style="text-align:center;padding:40px 16px"><p style="font-size:17px;margin:0 0 6px">Jamoja is taking too long to start.</p><p class="mu" style="margin:0 0 16px;font-size:14px">' + (window.JM_ERR ? 'Something did not load right.' : 'Your connection may be slow.') + '</p><button class="btn" id="jmreload" style="min-width:200px">Tap to reload</button></div>';
   document.getElementById('jmreload').onclick = () => { const u = new URL(location.href); u.searchParams.set('r', Date.now()); location.replace(u.href); };
 }, 10000);</script>
-<script src="vendor/supabase.js?v=20270102y"></script>
-<script type="module" src="app.js?v=20270102y"></script>
+<script src="vendor/supabase.js?v=20270103c"></script>
+<script type="module" src="app.js?v=20270103c"></script>
 </body>
 </html>
