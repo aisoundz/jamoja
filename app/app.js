@@ -1,10 +1,10 @@
-import * as E from './engine.js?v=20270102x';
-import * as R from './rec.js?v=20270102x';
-import { camera } from './cam.js?v=20270102x';
-import { channel, rooms, battles, drills, auth, profiles, games, players, highlights, fires, posts, postFires, follows, comments, profileViews, notes, pushSubs, dms, blocks, rsvps, courts, live, nextUp, events, stories, books, ratings, storage, mode, ready } from './db.js?v=20270102x';
-import { PRO_LINK } from './config.js?v=20270102x';
-import { SND, COACH, songById, songUrl, slotFor, talking } from './sound.js?v=20270102x';
-import { listen, canListen, handUp } from './vcmd.js?v=20270102x';
+import * as E from './engine.js?v=20270102y';
+import * as R from './rec.js?v=20270102y';
+import { camera } from './cam.js?v=20270102y';
+import { channel, rooms, battles, drills, auth, profiles, games, players, highlights, fires, posts, postFires, follows, comments, profileViews, notes, pushSubs, dms, blocks, rsvps, courts, live, nextUp, events, stories, books, ratings, storage, mode, ready } from './db.js?v=20270102y';
+import { PRO_LINK } from './config.js?v=20270102y';
+import { SND, COACH, songById, songUrl, slotFor, talking } from './sound.js?v=20270102y';
+import { listen, canListen, handUp } from './vcmd.js?v=20270102y';
 const LEVELS = ['Recreation', 'High school', 'College', 'Pro'];
 const LV = { Recreation: 'REC', 'High school': 'HS', College: 'COLLEGE', Pro: 'PRO' };
 const lvBadge = p => p && p.level ? `<span class="lv">${LV[p.level]}</span>` : '';
@@ -29,7 +29,7 @@ async function toJpeg(file, max = 1440) {
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
   return new Promise(r => c.toBlob(b => b.arrayBuffer().then(a => r(new Uint8Array(a))), 'image/jpeg', 0.85));
 }
-const APP_V = '20270102x';
+const APP_V = '20270102y';
 // Moving from biz.higherthan7.com/jamoja to jamoja.io: the old address hands over this phone's Jamoja settings
 // (levels, program, rim spots, goals) in ?carry=. Logins don't move: people sign in once more.
 try { const cq = new URLSearchParams(location.search).get('carry'); if (cq) { const o = JSON.parse(decodeURIComponent(escape(atob(cq)))); for (const k in o) if (/^jm\./.test(k) && typeof o[k] === 'string' && localStorage.getItem(k) == null) localStorage.setItem(k, o[k]); history.replaceState(null, '', location.pathname + location.hash); } } catch (e) { /* nothing to carry */ }
@@ -2035,10 +2035,15 @@ async function workoutPage(id) {
   V.querySelector('.wo-go').onclick = () => woPlay(w, WEX, lvl, cb.checked);
   if (qs().get('go') === '1') { history.replaceState(null, '', '#/workout/' + id); woPlay(w, WEX, lvl, woCamOn()); }
 }
+// In Anis's own words: thankful, and always pushing you on. A line only plays once its clip exists in coach/lines.js.
 const PEP = {
-  push: ['Come on. Stay with me.', "Keep going. You've got more in you.", "Don't rush it. Do it right.", 'This is the part where people quit. Not you.', "Nobody's watching. That's why it counts.", "Breathe. You've got this.", "Fourth quarter. You're tired. Finish anyway.", 'Own every rep.', "Hard work beats talent when talent doesn't work hard.", "You're stronger than you were yesterday."],
-  rest: ['Shake it out. Get your breath back.', "Good set. That's how it's done.", 'Get some water if you need it.', 'Think about the next set. See it before you do it.', "One step at a time. That's how you get there.", "You could be on the couch right now. You're not."],
+  start: ["We back at it. Let's go!", "Today is the day. Let's get it!", "This is your chance to get better. Let's go!", "Thank you for showing up today. Let's work."],
+  push: ["Let's go! You got this.", "Let's keep going. I'm right here with you.", "Sky is the limit. Keep pushing.", "Heart of a warrior. Let's go!", "I see you working. Keep it up!", "You came to win. Finish strong.", "Come on. Stay with me.", "Keep going. You've got more in you.", "Don't rush it. Do it right.", "This is the part where people quit. Not you.", "Nobody's watching. That's why it counts.", "Breathe. You've got this.", "Fourth quarter. You're tired. Finish anyway.", "Own every rep.", "Hard work beats talent when talent doesn't work hard.", "You're stronger than you were yesterday."],
+  rest: ["Appreciate you. Great work.", "Thank you for putting in the work.", "Appreciate you more than you know. Let's keep going.", "You showed up. I respect that.", "That was awesome. Breathe. We go again.", "I'm proud of you. Stay with me.", "It only gets bigger and better from here.", "Much love. You're doing great.", "Shake it out. Get your breath back.", "Good set. That's how it's done.", "Get some water if you need it.", "Think about the next set. See it before you do it.", "One step at a time. That's how you get there.", "You could be on the couch right now. You're not."],
+  last: ["Last one. Let's finish strong!"], half: ["Halfway there. Let's go!"],
+  done: ["That's a wrap! Appreciate you.", "You showed up and showed out! Let's go!", "Thank you for working out with me. I appreciate you.", "Awesome work today. Can't wait till next time!"], clean: ["You didn't skip one. That's what I'm talking about!"], short: ["Appreciate you for showing up. We'll get it next time."],
 };
+const PBAG = {}; const pepLine = k => { const L = (PEP[k] || []).filter(x => COACH.has(x)); if (!L.length) return ''; let b = (PBAG[k] || []).filter(x => L.includes(x)); if (!b.length) b = L.slice().sort(() => Math.random() - 0.5); const x = b.pop(); PBAG[k] = b; return x; }; // goes through them all before repeating one
 // ---- The player. IC: its icons. Used by the bar in a workout, the full player sheet and the songs page.
 const MI = { like: '<path d="M12 20.5S3.5 15.4 3.5 9.3A4.6 4.6 0 0 1 12 6.8a4.6 4.6 0 0 1 8.5 2.5c0 6.1-8.5 11.2-8.5 11.2z"/>', prev: '<path d="M18 5l-9 7 9 7zM5.4 5H8v14H5.4z"/>', next: '<path d="M6 5l9 7-9 7zM16 5h2.6v14H16z"/>', play: '<path d="M8 5l11 7-11 7z"/>', pause: '<path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/>', coach: '<path d="M4 10v4h3l6 4V6L7 10z"/><path d="M16.5 9.2a4 4 0 0 1 0 5.6M19 6.8a7.4 7.4 0 0 1 0 10.4"/>', quiet: '<path d="M4 10v4h3l6 4V6L7 10z"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5"/>' };
 const coachSet = on => { try { localStorage.setItem('jm.voice', on ? 'coach' : 'off'); } catch (e) { /* private mode */ } if (!on) VO.stop(); dispatchEvent(new Event('jm-voice')); };
@@ -2143,7 +2148,7 @@ function woPlay(w, WEX, lvl, useCam) {
     how(); if (hit) { hitAt = T; if (lead) { lead = false; how(); if (T - ptAt < 1500) return; } camN++; rep('camera'); } // the camera caught one, so it takes the count back
   };
   let camN = 0; const goLead = why => { if (done || resting || setup || !goal || lead) return; lead = true; if (useCam) track('count_help', { k: S[i] && S[i].key, why: why || 'nocam', got, mode: C ? C.mode : '', src: C ? C.src : '' }); if (PT) PT.restart(); how(); };
-  const startUp = seen => { if (!setup) return; setup = false; VO.say(seen ? "You're in. Let's go." : '', true); draw(); announce(); armCounter(); };
+  const startUp = seen => { if (!setup) return; setup = false; VO.say(pepLine('start') || (seen ? "You're in. Let's go." : ''), true); draw(); announce(); armCounter(); };
   if (useCam) import('./wocam.js?v=' + APP_V).then(async M => { wcm = M; CAM = await M.startCam({ host: el.querySelector('.wop-feed'), onFrame: onLm, onLost: () => { el.classList.add('camoff'); look(); }, onBack: () => { el.classList.remove('camoff'); look(); }, log: x => track('wocam', x) }); look(); if (done) camStop(); else if (!setup) { draw(); armCounter(); } }).catch(e => { toast('The camera is not available. Follow your partner instead.'); noCam(); if (setup) startUp(false); else { draw(); armCounter(); } });
   const armCounter = () => { const s = S[i], R1 = wcm && wcm.WCOUNT[s.key]; clearTimeout(leadTm); C = null; lead = false; got = 0; seenAt = 0; hitAt = 0; camN = 0; goal = !resting && !setup && s.p.n ? s.p.n * (s.p.side ? 2 : 1) : 0;
     if (goal && useCam && R1) C = wcm.tracker(R1[0]); if (goal && !C) leadTm = setTimeout(goLead, 4500); // time to hear the move before the count starts
@@ -2160,8 +2165,8 @@ function woPlay(w, WEX, lvl, useCam) {
       bx.querySelector('[data-share]').onclick = async () => { const text = `${o.full === false ? 'Got some work in' : 'Workout done'}: ${w.name}. ${pts} ${pts === 1 ? 'set' : 'sets'}${repsDone ? `, ${repsDone} reps` : ''}. Train with me at jamoja.io`; track('workout_share', { w: w.id, full: o.full !== false });
         if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], text }); } catch (e) { if (e.name !== 'AbortError') toast('Could not open sharing. Press and hold the picture to save it.'); } return; }
         const a = document.createElement('a'); a.href = im.src; a.download = file.name; a.click(); toast('Picture saved. Post it anywhere.'); }; } catch (e) { track('share_card_err', { e: String(e).slice(0, 100) }); } };
-    if (!counts) { VO.say('Workout stopped early.', true); el.classList.remove('wcam'); el.innerHTML = `<div class="wop-end"><div class="wop-big">⏸️</div><h1>Stopped early</h1><p><b>${esc(w.name)}</b> · ${pts} of ${S.length} sets done</p><p class="mu">Finish at least half the sets (${Math.ceil(S.length / 2)}) for it to count toward your Journey and streak. Skipped sets do not count.</p>${shareBox}<button class="btn w g" data-again>Try again</button><button class="btn w g" data-close style="margin-top:8px">Close</button></div>`; el.querySelector('[data-close]').onclick = () => close(); el.querySelector('[data-again]').onclick = () => { close(); woPlay(w, WEX, lvl, useCam); }; track('workout_short', { w: w.id, pts, n: S.length }); putShare({ full: false }); return; }
-    VO.say(`Workout done. ${w.name}. Great work.`, true);
+    if (!counts) { VO.say(pepLine('short') || 'Workout stopped early.', true); el.classList.remove('wcam'); el.innerHTML = `<div class="wop-end"><div class="wop-big">⏸️</div><h1>Stopped early</h1><p><b>${esc(w.name)}</b> · ${pts} of ${S.length} sets done</p><p class="mu">Finish at least half the sets (${Math.ceil(S.length / 2)}) for it to count toward your Journey and streak. Skipped sets do not count.</p>${shareBox}<button class="btn w g" data-again>Try again</button><button class="btn w g" data-close style="margin-top:8px">Close</button></div>`; el.querySelector('[data-close]').onclick = () => close(); el.querySelector('[data-again]').onclick = () => { close(); woPlay(w, WEX, lvl, useCam); }; track('workout_short', { w: w.id, pts, n: S.length }); putShare({ full: false }); return; }
+    VO.say(`Workout done. ${w.name}. Great work.`, true); { const x = (clean && pepLine('clean')) || pepLine('done'); if (x) VO.say(x); }
     el.classList.remove('wcam'); el.innerHTML = `<div class="wop-end"><div class="wop-big">${clean ? '🏆' : '💪'}</div><h1>${clean ? 'Clean sweep' : 'Workout done'}</h1><p><b>${esc(w.name)}</b> · ${Math.max(1, Math.round(secs / 60))} min</p>${shareBox}
       <div class="wop-pts"><div><span>Sets done</span><b>+${pts}</b></div><div><span>Finished</span><b>+10</b></div><div class="${clean ? '' : 'off'}"><span>${clean ? 'No skips bonus' : `No skips bonus (${skips} skipped)`}</span><b>+${bonus}</b></div><div class="tot"><span>Grind Points</span><b>${pts + 10 + bonus}</b></div></div>${runs.map(r => `<p class="wop-runres">🏃 <b>${esc(r.text)}</b> in <b>${clock(r.secs)}</b>${/([\d.]+) mi/.test(r.text) ? ` · ${clock(Math.round(r.secs / +/([\d.]+) mi/.exec(r.text)[1]))} per mile` : ''}</p>`).join('')}
       ${song ? `<p class="wop-song">♫ You trained to <b>${esc(song.n)}</b><span>${esc(song.by)}</span></p>` : ''}<p class="mu" id="wsv">${ME ? 'Saving…' : 'Sign in to keep your streak and points.'}</p>${ME ? '<button class="btn w g" data-story hidden>📸 Post to my Journey</button>' : ''}<button class="btn w g" data-close style="margin-top:8px">Done</button></div>`;
@@ -2215,15 +2220,15 @@ function woPlay(w, WEX, lvl, useCam) {
   const endSheet = () => { wasPaused = paused; paused = true; if (PT) PT.paused = true; const need = Math.ceil(S.length / 2), sh = document.createElement('div'); sh.className = 'wop-sheet';
     sh.innerHTML = `<div class="wop-shc"><h2>End workout?</h2><p class="mu">${pts} of ${S.length} sets done. ${pts >= need ? 'That counts. Save it to keep your streak and move your Journey forward.' : `Finish ${need - pts} more set${need - pts === 1 ? '' : 's'} for it to count toward your Journey.`}</p><button class="btn w" data-keep>Keep going</button><button class="btn w g" data-saveend>${pts >= need ? 'Save and end' : 'End and see my sets'}</button><button class="wop-sk" data-quit>Quit without saving</button></div>`; el.appendChild(sh); };
   // Motivation in the coach's own voice only: once in a longer set, and once in a longer rest. Never over a rep count.
-  const pep = setInterval(() => {
+  let restN = 0; const pep = setInterval(() => {
     if (C && goal && !lead && !done && !setup && !paused && !resting && Date.now() - Math.max(lmAt, setAt + 1500) > 3000) goLead('noframes'); // no picture at all: the partner keeps the count
     if (done || setup || paused || pushed || VO.m !== 'coach') return; const s = S[i]; let L = null;
-    if (resting) { if (s.rest >= 45 && t <= s.rest - 12 && t > 10) L = PEP.rest; }
-    else if (s.p.secs) { const tot = s.p.secs * (s.p.side ? 2 : 1); if (s.p.secs >= 20 && t > 5 && (s.p.side ? t <= tot * 0.75 && t > tot * 0.6 : t <= tot * 0.45)) L = PEP.push; }
-    else if (!goal && !isRun(s) && Date.now() - setAt > 14000) L = PEP.push;
-    if (!L) return; pushed = true; const a = L.filter(x => COACH.has(x)); if (a.length) VO.say(a[(pushI++ + (w.id.length * 7 + i)) % a.length]);
+    if (resting) { if (s.rest >= 20 && t <= s.rest - 9 && t > 7) { pushed = true; restN++; if (s.rest >= 45 || restN % 2) L = i === S.length - 2 ? 'last' : i + 1 === Math.floor(S.length / 2) ? 'half' : 'rest'; } }
+    else if (s.p.secs) { const tot = s.p.secs * (s.p.side ? 2 : 1); if (s.p.secs >= 20 && t > 5 && (s.p.side ? t <= tot * 0.75 && t > tot * 0.6 : t <= tot * 0.45)) L = 'push'; }
+    else if (!goal && !isRun(s) && Date.now() - setAt > 14000) L = 'push';
+    if (!L) return; pushed = true; const x = pepLine(L) || (L === 'last' || L === 'half' ? pepLine('rest') : ''); if (x) VO.say(x);
   }, 1000);
-  COACH.preload([...S.flatMap(s => [`${woNm(s, WEX)}. ${woTgt(s.p)}${s.note ? '. ' + s.note : ''}.`, `Rest ${s.rest} seconds. Next up.`]), 'Switch sides', ...Array.from({ length: 30 }, (_, k) => String(k + 1)), ...PEP.push, ...PEP.rest]);
+  COACH.preload([...S.flatMap(s => [`${woNm(s, WEX)}. ${woTgt(s.p)}${s.note ? '. ' + s.note : ''}.`, `Rest ${s.rest} seconds. Next up.`]), 'Switch sides', ...Array.from({ length: 30 }, (_, k) => String(k + 1)), ...Object.values(PEP).flat()]);
   draw(); if (!setup) { announce(); armCounter(); } else VO.say('Get in position.', true);
 }
 async function drillsPage() {
@@ -2791,7 +2796,7 @@ async function runAutoSpots(hs, btn, done, g) {
   if (busy) return; busy = true; R.keepAwake(true); btn.disabled = true; const t0 = Date.now();
   const say = t => { btn.textContent = t; };
   try {
-    const S = await import('./spot.js?v=20270102x');
+    const S = await import('./spot.js?v=20270102y');
     const shots = hs.filter(h => SHOTS.has(h.play_type || 'Bucket') && h.play_type !== 'Miss');
     const todo = shots.filter(h => h.shot_x == null);
     say('Opening clips…');
@@ -2817,7 +2822,7 @@ async function runAutoSpots(hs, btn, done, g) {
 }
 // Exact shot spots: tap the 4 paint corners on a frame, once per game (same camera). Every shot with a known shooter is remapped.
 async function calibrateCourt(g, hs, done) {
-  const S = await import('./spot.js?v=20270102x');
+  const S = await import('./spot.js?v=20270102y');
   const clip = hs.find(h => h.path); if (!clip) return toast('No clip to calibrate on.');
   const el = document.createElement('div'); el.className = 'rv'; document.body.append(el); document.documentElement.style.overflow = 'hidden';
   const names = ['Baseline, left corner of the paint', 'Baseline, right corner of the paint', 'Free throw line, right end', 'Free throw line, left end'];

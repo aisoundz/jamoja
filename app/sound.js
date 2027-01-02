@@ -1,6 +1,6 @@
 // Workout sound: the DJ and the coach. Songs are mixed into each other on the beat, and the coach talks over the music without stopping it.
-import { SONGS } from './songs/songs.js?v=20270102x';
-import { LINES } from './coach/lines.js?v=20270102x';
+import { SONGS } from './songs/songs.js?v=20270102y';
+import { LINES } from './coach/lines.js?v=20270102y';
 
 const LV = { full: 0.8, rest: 0.68, duck: 0.5, count: 0.66 };
 const get = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
